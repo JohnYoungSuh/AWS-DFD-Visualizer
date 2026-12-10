@@ -122,6 +122,9 @@ No host agent, no chat agent, and no visualizer feature work until a named produ
 
 ## 📍 Session Log
 
+### ✅ Session: December 10, 2026 — Dependabot PR Drainage & Security Alert Remediation
+- [x] Resolved all 10 open Dependabot PRs (`@babel/*` 7.29.17, `webpack` 5.113.0, pinned CI action SHAs), purged unused `@splunk/webpack-configs` & `webpack-dev-server` (removing 226 transitive packages), and remediated all 4 open Dependabot security alerts (`cross-spawn`, `terser`, `http-proxy-middleware`, `websocket-driver`) to achieve **0 vulnerabilities** across full `npm audit`.
+
 ### ✅ Session: November 21, 2026 — Release v2.9.0 Architecture Quality Hardening & A+ Certification
 - [x] **Deconstructed `AwsDfdVisualizer.jsx` into Domain Modules**:
   - Modularized 3,867 monolithic lines into domain-isolated packages (`parsers/`, `hooks/`, `subcomponents/`, `constants.js`), reducing orchestrator by ~90% to 395 clean lines while maintaining 100% backward compatibility with RequireJS export contracts.
