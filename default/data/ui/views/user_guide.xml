@@ -449,27 +449,30 @@
           </table>
 
           <h3 style="color: #FF9900; margin-top: 15px;">Why VPC Flow Logs Must Be Pre-Summarized into a Summary Index</h3>
-          <p>Raw AWS VPC Flow Logs generate millions of packet and session events per hour (including ephemeral return ports, health checks, and transient TCP teardowns). Querying raw flow indexes directly in a dashboard causes Splunk search timeouts, excessive memory consumption during multi-lookup joins, and triggers this visualizer's <strong>5,000-row client-side DoS safety stop</strong>. Instead, use a two-stage <strong>Summary Index</strong> architecture:</p>
+          <p>Raw AWS VPC Flow Logs generate millions of packet and session events per hour (including ephemeral return ports, health checks, and transient TCP teardowns). Querying raw flow indexes directly in a dashboard causes Splunk search timeouts, excessive memory consumption during multi-lookup joins, and triggers this visualizer's <strong>5,000-row client-side DoS safety stop</strong>. Instead, use a two-stage <strong>Summary Index</strong> architecture scoped by <strong>Program</strong>:</p>
+          <p style="margin-top: 6px;"><strong>What is a "Program"?</strong> A <strong>Program</strong> represents the autonomous department, sub-organization, or top-level organization managing its own IT infrastructure and RMF authorization boundary — for example, a component service within a parent agency (such as Navy, Marine Corps, Army, Space Force, or Air Force under the DoD) or an internal business department within an enterprise (such as IT, Security, or HR). Partitioning summary-index baselines and <code>CAL</code> / <code>CSLA</code> / <code>PPSM</code> lookups by <code>program</code> ensures each department's approved ports and inherited scanners stay isolated inside a shared Splunk instance.</p>
           <ul style="padding-left: 20px;">
-            <li><strong>Volume &amp; Ephemeral Port Compression:</strong> A scheduled search (e.g., hourly via Splunk Saved Search or <code>AWS-DFD-Companion</code>) collapses millions of raw flow events into unique <code>(src_ip, dest_ip, protocol, dest_port, vpc_id)</code> tuples with summed <code>flow_count</code> and <code>total_bytes</code>, storing only compact baseline rows in <code>&lt;your_vpcflow_summary_index&gt;</code>.</li>
-            <li><strong>Longitudinal RMF Baselines (CAL, CSLA &amp; PPSM):</strong> Raw flow indexes often age out in 7–30 days due to storage cost, whereas a summary index retains lightweight behavioral baselines for <strong>90–365+ days</strong> at a fraction of the footprint — enabling the program and A&amp;A team to establish an authoritative system baseline, correlate recurring patterns against <strong>CAL</strong>, <strong>CSLA</strong>, and <strong>PPSM</strong>, and detect 90-day zero-traffic orphan rules.</li>
+            <li><strong>Volume &amp; Ephemeral Port Compression:</strong> A scheduled search (e.g., hourly via Splunk Saved Search or <code>AWS-DFD-Companion</code>) collapses millions of raw flow events into unique <code>(program, src_ip, dest_ip, protocol, dest_port, vpc_id)</code> tuples with summed <code>flow_count</code> and <code>total_bytes</code>, storing only compact baseline rows in <code>&lt;your_vpcflow_summary_index&gt;</code>.</li>
+            <li><strong>Longitudinal Program Baselines (CAL, CSLA &amp; PPSM):</strong> Raw flow indexes often age out in 7–30 days due to storage cost, whereas a summary index retains lightweight behavioral baselines for <strong>90–365+ days</strong> at a fraction of the footprint — enabling each Program and A&amp;A team to maintain an authoritative system baseline, correlate recurring patterns against <strong>CAL</strong>, <strong>CSLA</strong>, and <strong>PPSM</strong>, and detect 90-day zero-traffic orphan rules.</li>
           </ul>
 
           <h4 style="color: #cbd5e1; margin-top: 12px;">Stage 1 — Scheduled Summary Producer (Saved Search into Summary Index)</h4>
           <pre style="background-color: #1a222a; color: #5cb85c; padding: 12px; border-radius: 4px; border: 1px solid #333; overflow-x: auto; font-family: monospace; font-size: 12px; line-height: 1.4;"><![CDATA[index=<your_raw_vpcflow_index> sourcetype=<your_vpcflow_sourcetype>
-| stats count as flow_count sum(bytes) as total_bytes min(_time) as first_seen max(_time) as last_seen by src_ip dest_ip protocol dest_port action vpc_id
+| lookup ip_host_inventory_lookup ip as src_ip OUTPUT program as src_program
+| eval program=coalesce(program, src_program, account_name, "Default_Program")
+| stats count as flow_count sum(bytes) as total_bytes min(_time) as first_seen max(_time) as last_seen by program src_ip dest_ip protocol dest_port action vpc_id
 | collect index=<your_vpcflow_summary_index> sourcetype="dfd:vpcflow:summary"]]></pre>
 
           <h3 style="color: #FF9900; margin-top: 15px;">Stage 2 — Noise-Reduction Audit Pattern (Summary Index + CAL / CSLA / PPSM &amp; Inherited Services)</h3>
-          <p>Point the visualizer dashboard at your pre-aggregated <code>&lt;your_vpcflow_summary_index&gt;</code> to aggregate multi-day <strong>flow counts</strong>, separate <strong>Approved/Inherited/CSLA</strong> traffic from <strong>Unapproved</strong> traffic, and surface auditable exceptions for the A&amp;A team. Note: keep all lookups customer-owned; this app never ships a populated allow list.</p>
-          <pre style="background-color: #1a222a; color: #5cb85c; padding: 12px; border-radius: 4px; border: 1px solid #333; overflow-x: auto; font-family: monospace; font-size: 12px; line-height: 1.4;"><![CDATA[index=<your_vpcflow_summary_index> sourcetype="dfd:vpcflow:summary"
-| stats sum(flow_count) as flow_count sum(total_bytes) as total_bytes min(first_seen) as first_seen max(last_seen) as last_seen by src_ip dest_ip protocol dest_port vpc_id
+          <p>Point the visualizer dashboard at your pre-aggregated <code>&lt;your_vpcflow_summary_index&gt;</code> (filtered by <code>program</code> for multi-department/org isolation) to aggregate multi-day <strong>flow counts</strong>, separate <strong>Approved/Inherited/CSLA</strong> traffic from <strong>Unapproved</strong> traffic, and surface auditable exceptions for the A&amp;A team. Note: keep all lookups customer-owned; this app never ships a populated allow list.</p>
+          <pre style="background-color: #1a222a; color: #5cb85c; padding: 12px; border-radius: 4px; border: 1px solid #333; overflow-x: auto; font-family: monospace; font-size: 12px; line-height: 1.4;"><![CDATA[index=<your_vpcflow_summary_index> sourcetype="dfd:vpcflow:summary" program=<your_program_or_wildcard>
+| stats sum(flow_count) as flow_count sum(total_bytes) as total_bytes min(first_seen) as first_seen max(last_seen) as last_seen by program src_ip dest_ip protocol dest_port vpc_id
 | eval from=src_ip, to=dest_ip
-| lookup <your_asset_inventory> ip as from OUTPUT service_role as src_role
-| lookup <your_ppsm_registry> src_ip dest_ip protocol dest_port OUTPUT ppsm_id
-| lookup <your_cal_lookup> protocol dest_port OUTPUT cal_status
-| lookup <your_csla_lookup> src_ip dest_ip protocol dest_port OUTPUT csla_id
-| lookup <your_inherited_services_lookup> src_ip protocol dest_port OUTPUT inherited_service
+| lookup ip_host_inventory_lookup ip as from OUTPUT shortname as src_short fqdn as src_fqdn program as src_prog server_group as src_group
+| lookup <your_ppsm_registry> program src_ip dest_ip protocol dest_port OUTPUT ppsm_id
+| lookup <your_cal_lookup> program protocol dest_port OUTPUT cal_status
+| lookup <your_csla_lookup> program src_ip dest_ip protocol dest_port OUTPUT csla_id
+| lookup <your_inherited_services_lookup> program src_ip protocol dest_port OUTPUT inherited_service
 | eval is_authorized=case(
     isnotnull(ppsm_id) AND cal_status="Approved", 1,
     isnotnull(csla_id), 1,
@@ -487,13 +490,13 @@
     isnull(cal_status) OR cal_status!="Approved", "NonCompliant",
     true(), "violation"
   )
-| eval node_label=coalesce(src_role, from)
+| eval node_label=coalesce(src_short, src_fqdn, from)
 | eval edge_label=coalesce(protocol, "tcp") . "/" . coalesce(dest_port, "any") . " (" . flow_count . " flows)"
-| eval group=coalesce(vpc_id, "Local_Enclave")
+| eval group=coalesce(src_prog, program, vpc_id, "Local_Enclave")
 | eval plane=case(isnotnull(inherited_service), "Control_Plane", true(), "Data_Plane")
 | comment "Optional noise reduction: uncomment next line to render only non-compliant/unaudited exceptions"
 | comment "search status!=\"OK\""
-| table from to node_label edge_label boundaries group vpc_id plane status]]></pre>
+| table program from to node_label edge_label boundaries group vpc_id plane status]]></pre>
           <p style="margin-top: 8px; font-size: 13px; color: #a9b1ba;">
             <strong>A&amp;A Audit Walkthrough:</strong> Authorized enclave scanners like <strong>ACAS / Tenable</strong> match <code>&lt;your_inherited_services_lookup&gt;</code> (<code>status="OK"</code>, badge <code>Inherited:ACAS</code>) and do not raise false alarms for lacking a workload PPSM ID. If another endpoint (such as an unauthorized <strong>Comply-to-Connect</strong> probe or misconfigured host) sweeps the same ports without an inherited, CSLA, or PPSM/CAL record, its link renders in pulsing red/amber with its exact port and <code>flow_count</code> — prompting the A&amp;A team to ask why that path is permitted.
           </p>
@@ -503,10 +506,10 @@
   </row>
 
   <row>
-    <panel title="1.5. IP-to-Host Inventory Lookup (ip_host_inventory_lookup — Shortname/FQDN, Server Group &amp; VPC)">
+    <panel title="1.5. IP-to-Host Inventory Lookup (ip_host_inventory_lookup — Shortname/FQDN, Program, Server Group &amp; VPC)">
       <html>
         <div style="font-size: 14px; color: #dcdcdc; line-height: 1.6;">
-          <p>Raw VPC Flow Logs identify endpoints strictly by IP address. This app includes the pre-configured lookup definition <code>ip_host_inventory_lookup</code> (backed by <code>lookups/ip_host_inventory.csv</code> in <code>default/transforms.conf</code> with <code>case_sensitive_match = false</code>) so your searches can enrich both communicating IPs with <strong>hostname</strong> (supporting either <strong>shortname</strong> or <strong>FQDN</strong>), <strong>server_group</strong>, and <strong>vpc_id</strong>.</p>
+          <p>Raw VPC Flow Logs identify endpoints strictly by IP address. This app includes the pre-configured lookup definition <code>ip_host_inventory_lookup</code> (backed by <code>lookups/ip_host_inventory.csv</code> in <code>default/transforms.conf</code> with <code>case_sensitive_match = false</code>) so your searches can enrich both communicating IPs with <strong>hostname</strong> (supporting either <strong>shortname</strong> or <strong>FQDN</strong>), <strong>program</strong> (department, sub-organization, or org owning the infrastructure), <strong>server_group</strong>, and <strong>vpc_id</strong>.</p>
 
           <table class="table table-bordered table-striped" style="color: #dcdcdc; width: 100%; border-collapse: collapse; border: 1px solid #444; margin-top: 10px; margin-bottom: 16px;">
             <thead>
@@ -528,11 +531,16 @@
                 <td style="padding: 10px; border: 1px solid #444; font-family: monospace;">web-01 / web-01.example.internal</td>
               </tr>
               <tr>
+                <td style="padding: 10px; border: 1px solid #444; font-family: monospace;">program</td>
+                <td style="padding: 10px; border: 1px solid #444;">Autonomous organization, component, or department managing its own IT infrastructure and RMF/compliance boundary (e.g., <code>IT</code>, <code>Security</code>, or <code>HR</code> within an enterprise, or a service/component within DoD). Isolates summary baselines across organizational boundaries.</td>
+                <td style="padding: 10px; border: 1px solid #444;">IT</td>
+              </tr>
+              <tr style="background-color: #252a30;">
                 <td style="padding: 10px; border: 1px solid #444; font-family: monospace;">server_group</td>
                 <td style="padding: 10px; border: 1px solid #444;">Functional tier or server group (mapped to visualizer <code>group</code> hull/cluster).</td>
                 <td style="padding: 10px; border: 1px solid #444;">Web-Tier</td>
               </tr>
-              <tr style="background-color: #252a30;">
+              <tr>
                 <td style="padding: 10px; border: 1px solid #444; font-family: monospace;">vpc_id</td>
                 <td style="padding: 10px; border: 1px solid #444;">Cloud VPC / VNet identifier (mapped to <code>vpcId</code> container enclosure).</td>
                 <td style="padding: 10px; border: 1px solid #444; font-family: monospace;">vpc-00000001</td>
@@ -540,32 +548,35 @@
             </tbody>
           </table>
 
-          <h3 style="color: #FF9900; margin-top: 15px;">Enrich Both Endpoints (Host + IP, Shortname vs. FQDN, Server Group &amp; VPC)</h3>
-          <p>Enrich both <code>src_ip</code> and <code>dest_ip</code> from your summary index using <code>ip_host_inventory_lookup</code>. Emitting endpoint declarations ensures <strong>both</strong> communicating hosts display their normalized hostname + IP, <code>server_group</code>, and <code>vpcId</code> enclosure cleanly:</p>
+          <h3 style="color: #FF9900; margin-top: 15px;">Enrich Both Endpoints (Host + IP, Shortname vs. FQDN, Program, Server Group &amp; VPC)</h3>
+          <p>Enrich both <code>src_ip</code> and <code>dest_ip</code> from your summary index using <code>ip_host_inventory_lookup</code>. Emitting endpoint declarations ensures <strong>both</strong> communicating hosts display their normalized hostname + IP, owning <code>program</code>, <code>server_group</code>, and <code>vpcId</code> enclosure cleanly:</p>
           <pre style="background-color: #1a222a; color: #5cb85c; padding: 12px; border-radius: 4px; border: 1px solid #333; overflow-x: auto; font-family: monospace; font-size: 12px; line-height: 1.4;"><![CDATA[index=<your_vpcflow_summary_index> sourcetype="dfd:vpcflow:summary"
-| stats sum(flow_count) as flow_count by src_ip dest_ip protocol dest_port vpc_id
-| lookup ip_host_inventory_lookup ip as src_ip OUTPUT hostname as src_hostname shortname as src_short fqdn as src_fqdn server_group as src_group vpc_id as src_vpc
-| lookup ip_host_inventory_lookup ip as dest_ip OUTPUT hostname as dest_hostname shortname as dest_short fqdn as dest_fqdn server_group as dest_group vpc_id as dest_vpc
+| stats sum(flow_count) as flow_count by program src_ip dest_ip protocol dest_port vpc_id
+| lookup ip_host_inventory_lookup ip as src_ip OUTPUT hostname as src_hostname shortname as src_short fqdn as src_fqdn program as src_prog server_group as src_group vpc_id as src_vpc
+| lookup ip_host_inventory_lookup ip as dest_ip OUTPUT hostname as dest_hostname shortname as dest_short fqdn as dest_fqdn program as dest_prog server_group as dest_group vpc_id as dest_vpc
 | eval src_name=coalesce(src_short, mvindex(split(coalesce(src_fqdn, src_hostname), "."), 0), src_fqdn, src_hostname)
 | eval dest_name=coalesce(dest_short, mvindex(split(coalesce(dest_fqdn, dest_hostname), "."), 0), dest_fqdn, dest_hostname)
 | eval src_label=if(isnotnull(src_name) AND src_name!=src_ip, src_name . " (" . src_ip . ")", src_ip)
 | eval dest_label=if(isnotnull(dest_name) AND dest_name!=dest_ip, dest_name . " (" . dest_ip . ")", dest_ip)
+| eval src_program_final=coalesce(src_prog, program, "Unassigned_Program")
+| eval dest_program_final=coalesce(dest_prog, program, "Unassigned_Program")
 | eval src_vpc_final=coalesce(src_vpc, vpc_id, "Unassigned_VPC")
 | eval dest_vpc_final=coalesce(dest_vpc, vpc_id, "Unassigned_VPC")
 | eval record_type="edge"
 | appendpipe [
-    | stats values(dest_label) as node_label values(dest_group) as server_group values(dest_vpc_final) as vpcId by dest_ip
-    | eval from=dest_ip, to=null(), node_label=mvindex(node_label, 0), group=coalesce(mvindex(server_group, 0), "Unregistered_Host"), vpcId=mvindex(vpcId, 0), plane="Data_Plane", record_type="dest_node"
+    | stats values(dest_label) as node_label values(dest_program_final) as program values(dest_group) as server_group values(dest_vpc_final) as vpcId by dest_ip
+    | eval from=dest_ip, to=null(), node_label=mvindex(node_label, 0), program=coalesce(mvindex(program, 0), "Unassigned_Program"), group=coalesce(mvindex(server_group, 0), "Unregistered_Host"), vpcId=mvindex(vpcId, 0), plane="Data_Plane", record_type="dest_node"
   ]
 | eval from=coalesce(from, src_ip)
 | eval to=if(record_type="dest_node", null(), dest_ip)
+| eval program=coalesce(program, src_program_final)
 | eval node_label=coalesce(node_label, src_label)
 | eval edge_label=if(record_type="dest_node", null(), coalesce(protocol, "tcp") . "/" . coalesce(dest_port, "any") . " (" . flow_count . " flows)")
 | eval group=coalesce(group, src_group, "Unregistered_Host")
 | eval vpcId=coalesce(vpcId, src_vpc_final)
-| eval boundaries=if(record_type="edge", coalesce(src_group, "Unknown") . " -> " . coalesce(dest_group, "Unknown") . " | " . src_vpc_final, null())
+| eval boundaries=if(record_type="edge", "[" . src_program_final . "] " . coalesce(src_group, "Unknown") . " -> [" . dest_program_final . "] " . coalesce(dest_group, "Unknown") . " | " . src_vpc_final, null())
 | eval plane=coalesce(plane, "Data_Plane")
-| table from to node_label edge_label boundaries group vpcId plane]]></pre>
+| table program from to node_label edge_label boundaries group vpcId plane]]></pre>
 
           <h4 style="color: #cbd5e1; margin-top: 12px;">Populating ip_host_inventory_lookup from Cloud Metadata / DNS</h4>
           <pre style="background-color: #1a222a; color: #5cb85c; padding: 12px; border-radius: 4px; border: 1px solid #333; overflow-x: auto; font-family: monospace; font-size: 12px; line-height: 1.4;"><![CDATA[index=<your_aws_index> sourcetype=<your_ec2_or_cmdb_sourcetype>
@@ -574,10 +585,11 @@
 | eval raw_name=coalesce(tag_Name, Name, hostname, mvindex(split(fqdn, "."), 0))
 | eval shortname=mvindex(split(coalesce(raw_name, fqdn), "."), 0)
 | eval hostname=coalesce(raw_name, fqdn, shortname)
+| eval program=coalesce(tag_Program, tag_Department, tag_Org, program, account_name, "Unassigned_Program")
 | eval server_group=coalesce(tag_ServerGroup, tag_Role, server_group, "Unassigned")
 | eval vpc_id=coalesce(vpc_id, VpcId, "Unassigned_VPC")
 | where isnotnull(ip)
-| stats latest(hostname) as hostname latest(shortname) as shortname latest(fqdn) as fqdn latest(server_group) as server_group latest(vpc_id) as vpc_id by ip
+| stats latest(hostname) as hostname latest(shortname) as shortname latest(fqdn) as fqdn latest(program) as program latest(server_group) as server_group latest(vpc_id) as vpc_id by ip
 | outputlookup ip_host_inventory_lookup]]></pre>
         </div>
       </html>
