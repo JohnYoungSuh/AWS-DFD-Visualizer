@@ -123,6 +123,13 @@
         </splunk-radio-input>
     </splunk-control-group>
 
+    <splunk-control-group label="Show Canvas Auto-Legend" help="Render a floating icon and component-count legend in the bottom-left corner of the SVG canvas (included in SVG/PDF exports).">
+        <splunk-radio-input name="{{VIZ_NAMESPACE}}.showLegend" value="false">
+            <option value="false">False</option>
+            <option value="true">True</option>
+        </splunk-radio-input>
+    </splunk-control-group>
+
     <splunk-control-group label="Custom Status Palette" help="Map custom status values to hex colors. Format: Status1=#RRGGBB,Status2=#RRGGBB (e.g. NonCompliant=#FF6B6B,EXEMPT=#4ECB71). Augments built-in defaults.">
         <splunk-text-input name="{{VIZ_NAMESPACE}}.statusPalette"></splunk-text-input>
     </splunk-control-group>

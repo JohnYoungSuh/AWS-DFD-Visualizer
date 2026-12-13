@@ -1,6 +1,8 @@
-# AWS DFD Visualizer (v2.8.9)
+# CloudFlow Architecture Visualizer (`AWS-DFD-Visualizer`, v2.8.9)
 
-Custom Splunk visualization rendering multi-cloud infrastructure (AWS, Azure, GCP) as interactive Data Flow Diagrams (DFDs) using React 18 and D3.js v7. Hardened for **DoD Impact Level 5 (IL5)**, **DISA CC SRG**, **NIST 800-53 Rev. 5**, and **NIST 800-207 Zero-Trust Architecture** compliance.
+*(Formerly labeled AWS Security Data Flow; package App ID `AWS-DFD-Visualizer` remains unchanged for zero-downtime upgrades.)*
+
+Custom Splunk visualization rendering multi-cloud & hybrid infrastructure (**AWS**, **Microsoft Azure**, **Google Cloud Platform**, and **on-premise appliances**) as interactive architecture & Data Flow Diagrams (DFDs) using React 18 and D3.js v7. Hardened for **DoD Impact Level 5 (IL5)**, **DISA CC SRG**, **NIST 800-53 Rev. 5**, and **NIST 800-207 Zero-Trust Architecture** compliance.
 
 ---
 
@@ -91,7 +93,7 @@ Include a description of the issue, affected components, and step-by-step reprod
 2. **Splunk Restart Requirements**:
    - **New Installations**: Restart Splunk or run `/en-US/_bump` to clear web caches.
    - **Upgrades**: A full Splunk restart is required to ensure RequireJS invalidates cached bundles and stencils.
-3. Select "AWS DFD Visualizer" from the search visualization picker.
+3. Select **"CloudFlow Architecture & Topology"** (package `AWS-DFD-Visualizer`) from the search visualization picker.
 
 ---
 

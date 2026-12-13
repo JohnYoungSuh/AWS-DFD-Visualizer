@@ -2231,4 +2231,41 @@ describe('TC-AUT-v2.8.3-B: Configurable Status Palettes', () => {
             expect(hrefs.some(h => h.includes('gcp/analytics/bigquery.svg'))).to.be.true;
         });
     });
+
+    it('renders Canvas-Native Auto-Legend overlay inside SVG when showLegend is enabled', () => {
+        cy.intercept('GET', '*/static/app/AWS-DFD-Visualizer/icons/**', {
+            statusCode: 200,
+            body: '<svg></svg>',
+            headers: { 'Content-Type': 'image/svg+xml' }
+        }).as('legendIconsMock');
+
+        const legendData = {
+            fields: [
+                { name: 'from' }, { name: 'to' }, { name: 'type' }, { name: 'node_label' }, { name: 'edge_label' }
+            ],
+            rows: [
+                ['web-1', 'db-1', 'AWS::EC2::Instance', 'Web Node 1', 'SQL/3306'],
+                ['web-2', 'db-1', 'AWS::EC2::Instance', 'Web Node 2', 'SQL/3306'],
+                ['db-1', null, 'AWS::RDS::DBInstance', 'Primary DB', null]
+            ]
+        };
+
+        mount(
+            <div style={{ width: 1200, height: 800 }}>
+                <AwsDfdVisualizer
+                    data={legendData}
+                    config={{ layoutMode: 'force', showLegend: 'true' }}
+                    width={1200}
+                    height={800}
+                    isDarkTheme={true}
+                />
+            </div>
+        );
+
+        cy.wait(500);
+        cy.contains('CloudFlow v2.8.9').should('be.visible');
+        cy.get('svg g.canvas-legend').should('exist');
+        cy.get('svg g.canvas-legend .canvas-legend-item').should('have.length', 2);
+        cy.get('svg g.canvas-legend').contains('×2').should('exist');
+    });
 });

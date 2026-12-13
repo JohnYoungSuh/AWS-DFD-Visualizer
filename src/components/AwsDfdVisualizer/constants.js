@@ -447,3 +447,47 @@ export const getIconPath = (node, adapter, globalAdapter, fallbackUrl) => {
 
     return fallbackUrl;
 };
+
+/**
+ * Extracts deduplicated active icon legend entries from rendered nodes.
+ * Used by CanvasLegend (v2.8.9) for self-contained SVG/PDF exports.
+ */
+export const buildLegendEntries = (nodes = [], globalAdapter = CSP_REGISTRY.aws, fallbackUrl = null) => {
+    if (!Array.isArray(nodes) || nodes.length === 0) return [];
+    const resolvedFallback = fallbackUrl || getAppStaticUrl('icons/generic.svg');
+    const byIcon = new Map();
+
+    nodes.forEach((node) => {
+        if (!node || node.isContainer) return;
+        const typeUpper = String(node.type || '').toUpperCase();
+        const idUpper = String(node.arn || node.id || '').toUpperCase();
+        let nodeAdapter = globalAdapter || CSP_REGISTRY.aws;
+        if (typeUpper.startsWith('AWS::') || idUpper.startsWith('ARN:AWS:')) {
+            nodeAdapter = CSP_REGISTRY.aws;
+        } else if (typeUpper.startsWith('AZURE::') || idUpper.includes('SUBSCRIPTIONS/')) {
+            nodeAdapter = CSP_REGISTRY.azure;
+        } else if (typeUpper.startsWith('GCP::') || idUpper.startsWith('PROJECTS/')) {
+            nodeAdapter = CSP_REGISTRY.gcp;
+        }
+
+        const iconPath = getIconPath(node, nodeAdapter, globalAdapter, resolvedFallback);
+        const strippedType = (node.type && node.type !== 'AWS::Resource')
+            ? String(node.type).replace(/^(?:AWS|AZURE|GCP)::/i, '')
+            : '';
+        const legendLabel = String(
+            node.product_name ||
+            strippedType ||
+            node.icon_key ||
+            node.icon ||
+            'Resource'
+        ).trim();
+
+        if (!byIcon.has(iconPath)) {
+            byIcon.set(iconPath, { iconPath, label: legendLabel, count: 1 });
+        } else {
+            byIcon.get(iconPath).count += 1;
+        }
+    });
+
+    return Array.from(byIcon.values()).sort((a, b) => (b.count - a.count) || a.label.localeCompare(b.label));
+};

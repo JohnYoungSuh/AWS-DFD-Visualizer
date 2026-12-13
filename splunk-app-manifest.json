@@ -1,7 +1,7 @@
 {
   "schemaVersion": "2.0.0",
   "info": {
-    "title": "AWS DFD Visualizer",
+    "title": "CloudFlow Architecture Visualizer",
     "id": {
       "group": null,
       "name": "AWS-DFD-Visualizer",
@@ -15,7 +15,7 @@
       }
     ],
     "releaseDate": "2026-12-12",
-    "description": "Multi-cloud interactive Data Flow Diagram (DFD) visualizer for Splunk. Renders AWS, Azure, and GCP Config topologies as Zero-Trust blueprint diagrams with nested VPC/Subnet enclosures, and SSH/22 compliance violation paths. Designed for DoD IL5 / NIST 800-53 / Zero-Trust Architecture environments.",
+    "description": "CloudFlow Architecture Visualizer (AWS-DFD-Visualizer): Multi-cloud interactive Data Flow Diagram (DFD) and Zero-Trust visualizer for Splunk (AWS, Azure, GCP). Renders nested VPC/Subnet enclosures, RMF compliance paths, and Draw.io diagrams for DoD IL5 / NIST 800-53 environments.",
     "classification": {
       "intendedAudience": "IT Ops, Security, DevOps",
       "categories": ["Security", "Visualization", "Cloud"],

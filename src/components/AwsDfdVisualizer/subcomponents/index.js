@@ -8,3 +8,4 @@ export * from './LinkGroup';
 export * from './ZoneContainer';
 export * from './HudOverlay';
 export * from './CsvConsole';
+export * from './CanvasLegend';

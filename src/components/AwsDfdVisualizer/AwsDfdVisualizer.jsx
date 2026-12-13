@@ -20,6 +20,7 @@ import {
     Enclosures, 
     BlueprintBoundaries, 
     HudOverlay, 
+    CanvasLegend,
     VisualizerErrorBoundary 
 } from './subcomponents';
 import { exportToDrawio, exportToSvg, parseCsvLine, resolveLinkLabelLayouts } from './parsers';
@@ -421,6 +422,13 @@ export const AwsDfdVisualizer = ({ data, config = {}, width, height, isDarkTheme
                         ))}
                     </g>
                 </g>
+                <CanvasLegend
+                    nodes={nodes}
+                    config={config}
+                    globalAdapter={globalAdapter}
+                    isDarkTheme={isDarkTheme}
+                    viewBoxHeight={viewBoxHeight}
+                />
             </svg>
         </div>
     );

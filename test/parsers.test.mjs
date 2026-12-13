@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseSplunkData, safeId, parseSecurityGroups, parseCsvLine } from '../src/components/AwsDfdVisualizer/parsers/splunkDataParser.js';
-import { getIconPath, ZERO_TRUST_PLANES } from '../src/components/AwsDfdVisualizer/constants.js';
+import { getIconPath, buildLegendEntries, ZERO_TRUST_PLANES } from '../src/components/AwsDfdVisualizer/constants.js';
 import { CSP_REGISTRY } from '../src/components/AwsDfdVisualizer/stencils/index.js';
 
 test('safeId normalizes ARNs and colons/slashes', () => {
@@ -137,4 +137,19 @@ test('parseSplunkData ingests TKU fields (icon_key, zta_role, product_name) and 
 
     const bq = parsed.nodes.find(n => n.id === 'bq-01');
     assert.ok(getIconPath(bq, CSP_REGISTRY.gcp, CSP_REGISTRY.gcp, 'icons/generic.svg').endsWith('icons/gcp/analytics/bigquery.svg'));
+});
+
+test('buildLegendEntries deduplicates rendered nodes by icon and aggregates counts', () => {
+    const sampleNodes = [
+        { id: 'ec2-1', type: 'AWS::EC2::Instance', isContainer: false },
+        { id: 'ec2-2', type: 'AWS::EC2::Instance', isContainer: false },
+        { id: 'vpc-1', type: 'AWS::EC2::VPC', isContainer: true },
+        { id: 'vlt-1', type: 'Resource', icon_key: 'hashicorp-vault', product_name: 'HashiCorp Vault', isContainer: false }
+    ];
+    const entries = buildLegendEntries(sampleNodes, CSP_REGISTRY.aws, 'icons/generic.svg');
+    assert.equal(entries.length, 2);
+    assert.equal(entries[0].count, 2);
+    assert.equal(entries[1].label, 'HashiCorp Vault');
+    assert.equal(entries[1].count, 1);
+    assert.deepEqual(buildLegendEntries([], CSP_REGISTRY.aws), []);
 });

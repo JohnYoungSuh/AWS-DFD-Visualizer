@@ -1,14 +1,14 @@
 <dashboard version="1.1" theme="dark">
-  <label>AWS DFD Visualizer User Guide</label>
-  <description>Comprehensive interactive reference and live demonstration of the React &amp; D3.js custom AWS Data Flow Diagram visualizer.</description>
+  <label>CloudFlow Architecture Visualizer User Guide</label>
+  <description>Comprehensive interactive reference and live demonstration of the React &amp; D3.js CloudFlow Architecture Visualizer (AWS-DFD-Visualizer).</description>
   
   <row>
     <panel>
       <html>
         <div class="user-guide-welcome" style="padding: 15px; background-color: #1e2832; border-radius: 6px; border: 1px solid #2d3e50; margin-bottom: 20px;">
-          <h1 style="color: #FF9900; margin-top: 0; font-weight: 500; font-size: 28px;">AWS Security Data Flow Diagram (DFD) Visualizer</h1>
+          <h1 style="color: #FF9900; margin-top: 0; font-weight: 500; font-size: 28px;">CloudFlow Architecture Visualizer (AWS-DFD-Visualizer)</h1>
           <p style="font-size: 15px; line-height: 1.6; color: #dcdcdc;">
-            Welcome to the <strong>AWS-DFD-Visualizer</strong>, a React-based custom visualization for Splunk built to render complex multi-cloud relationships (supporting **AWS**, **Microsoft Azure**, and **Google Cloud Platform**) as dynamic, interactive Data Flow Diagrams. This app is architected with DoD Impact Level 5 (IL5) environments, Risk Management Framework (RMF) audits, and Zero-Trust architecture (ZTA) in mind. Section 1.3 keeps three lists apart: allowed flows, planned changes, and the actual rows. The app does not include an allow list.
+            Welcome to <strong>CloudFlow Architecture Visualizer</strong> (package ID <code>AWS-DFD-Visualizer</code>), a React-based custom visualization for Splunk built to render complex multi-cloud &amp; hybrid relationships (supporting **AWS**, **Microsoft Azure**, **Google Cloud Platform**, and **on-premise appliances**) as dynamic, interactive architecture and Data Flow Diagrams. This app is architected with DoD Impact Level 5 (IL5) environments, Risk Management Framework (RMF) audits, and Zero-Trust architecture (ZTA) in mind. Section 1.3 keeps three lists apart: allowed flows, planned changes, and the actual rows. The app does not include an allow list.
           </p>
         </div>
       </html>
@@ -597,6 +597,74 @@
   </row>
 
   <row>
+    <panel title="1.6. Hybrid &amp; Multi-Cloud Stitching (On-Premise ↔ Cloud &amp; Cross-Cloud ZTA Flows)">
+      <html>
+        <div style="font-size: 14px; color: #dcdcdc; line-height: 1.6;">
+          <p>CloudFlow renders hybrid on-premise infrastructure alongside AWS, Azure, and GCP nodes on a single topology canvas using CSP prefix resolution and TKU vendor icons.</p>
+
+          <h4 style="color: #cbd5e1; margin-top: 10px;">Recipe A — On-Premise NAT / Firewall to AWS Transit Gateway Data Paths</h4>
+          <pre style="background-color: #1a222a; color: #5cb85c; padding: 12px; border-radius: 4px; border: 1px solid #333; overflow-x: auto; font-family: monospace; font-size: 12px; line-height: 1.4;"><![CDATA[(index=<your_onprem_firewall_index> sourcetype="cisco:asa") OR (index=<your_vpcflow_summary_index> sourcetype="dfd:vpcflow:summary")
+| lookup ip_host_inventory_lookup ip as src_ip OUTPUT shortname as src_short program as src_prog server_group as src_group vpc_id as src_vpc
+| eval from=coalesce(src_short, src_ip), to=coalesce(transit_gateway_id, dest_ip)
+| eval type=case(sourcetype="cisco:asa", "Resource", like(to, "tgw-%"), "AWS::EC2::TransitGateway", true(), "AWS::EC2::Instance")
+| eval icon_key=if(sourcetype="cisco:asa", "cisco", null())
+| eval zta_role=if(sourcetype="cisco:asa", "PEP_GATEWAY", "PIP_DATA")
+| eval edge_label=coalesce(protocol, "TCP") . "/" . coalesce(dest_port, "443") . " (Hybrid NAT)"
+| eval group=coalesce(src_prog, "Hybrid_Core")
+| eval boundaries=coalesce(src_group, "OnPrem") . " -> " . coalesce(src_vpc, "AWS_TGW")
+| table from to type icon_key zta_role node_label edge_label boundaries group]]></pre>
+
+          <h4 style="color: #cbd5e1; margin-top: 12px;">Recipe B — Cross-Cloud Identity-to-Compute ZTA Flows (Azure Entra ID → AWS EKS / GCP GKE)</h4>
+          <pre style="background-color: #1a222a; color: #5cb85c; padding: 12px; border-radius: 4px; border: 1px solid #333; overflow-x: auto; font-family: monospace; font-size: 12px; line-height: 1.4;"><![CDATA[index=<your_sso_or_oidc_audit_index> sourcetype=<your_entra_or_federation_sourcetype>
+| eval from=coalesce(userPrincipalName, identity_id)
+| eval to=coalesce(target_cluster_arn, dest_service)
+| eval type=case(match(from, "@"), "Azure::User", true(), "AWS::IAM::User")
+| eval node_label=mvindex(split(from, "@"), 0)
+| eval edge_label="OIDC / AssumeRoleWithWebIdentity"
+| eval src_plane="Identity_Plane", dest_plane="Data_Plane"
+| eval boundaries="Federated Cross-Cloud ZTA"
+| eval status=if(result="success" OR action="allow", "OK", "violation")
+| append [
+    | stats values(to) as target_cluster
+    | mvexpand target_cluster
+    | eval from=target_cluster, to=null(), type="AWS::EKS::Cluster", node_label=mvindex(split(target_cluster, "/"), -1), src_plane="Data_Plane", status="OK"
+  ]
+| table from to type node_label edge_label src_plane dest_plane boundaries status]]></pre>
+        </div>
+      </html>
+    </panel>
+
+    <panel title="1.7. &quot;Time Machine&quot; Root Cause Analysis (RCA) &amp; Targeted Blast Radius Isolation">
+      <html>
+        <div style="font-size: 14px; color: #dcdcdc; line-height: 1.6;">
+          <p>Use the native Splunk dashboard Time Picker (<code>$time_picker.earliest$</code> / <code>$time_picker.latest$</code>) together with historical snapshots and compromised-host sub-graph filtering to investigate configuration drift and isolate lateral movement.</p>
+
+          <h4 style="color: #cbd5e1; margin-top: 10px;">Recipe A — Post-Incident "Time Machine" Configuration Drift Replay</h4>
+          <pre style="background-color: #1a222a; color: #5cb85c; padding: 12px; border-radius: 4px; border: 1px solid #333; overflow-x: auto; font-family: monospace; font-size: 12px; line-height: 1.4;"><![CDATA[index=<your_aws_config_index> sourcetype="aws:config" earliest=$time_picker.earliest$ latest=$time_picker.latest$
+| stats latest(configurationItemStatus) as status latest(resourceType) as type latest(resourceName) as node_label latest(configurationItemCaptureTime) as configurationItemCaptureTime values(relationships{}.resourceId) as target_id by resourceId
+| mvexpand target_id
+| eval from=resourceId, to=target_id, edge_label="Config Snapshot @ " . strftime(_time, "%H:%M UTC")
+| table from to type node_label edge_label configurationItemCaptureTime status]]></pre>
+
+          <h4 style="color: #cbd5e1; margin-top: 12px;">Recipe B — Targeted Incident Blast Radius Sub-Graph (1-Hop &amp; 2-Hop Containment)</h4>
+          <pre style="background-color: #1a222a; color: #5cb85c; padding: 12px; border-radius: 4px; border: 1px solid #333; overflow-x: auto; font-family: monospace; font-size: 12px; line-height: 1.4;"><![CDATA[index=<your_vpcflow_summary_index> sourcetype="dfd:vpcflow:summary"
+| stats sum(flow_count) as flow_count by src_ip dest_ip protocol dest_port
+| eval compromised_host="$compromised_host_token$"
+| where src_ip=compromised_host OR dest_ip=compromised_host
+| lookup ip_host_inventory_lookup ip as src_ip OUTPUT shortname as src_short server_group as src_group
+| lookup ip_host_inventory_lookup ip as dest_ip OUTPUT shortname as dest_short server_group as dest_group
+| eval from=src_ip, to=dest_ip
+| eval node_label=if(from=compromised_host, "COMPROMISED: " . coalesce(src_short, from), coalesce(src_short, from))
+| eval edge_label=coalesce(protocol, "TCP") . "/" . coalesce(dest_port, "any") . " (" . flow_count . " flows)"
+| eval status=if(from=compromised_host OR to=compromised_host, "violation", "OK")
+| eval group=if(from=compromised_host, "Blast_Radius_Origin", coalesce(src_group, "Exposed_Neighbor"))
+| table from to node_label edge_label group status]]></pre>
+        </div>
+      </html>
+    </panel>
+  </row>
+
+  <row>
     <panel title="2. NIST 800-207 Zero-Trust Architecture (ZTA) Copy-Paste SPL Scenarios">
       <html>
         <div style="font-size: 14px; color: #dcdcdc; line-height: 1.6;">
@@ -761,6 +829,7 @@ PE_Engine,PIP_BehaviorAudit,AWS::Resource,Policy Engine (PE),Query Activity Logs
             <li><strong>Draggability and Zoom</strong> (<code>draggableNodes</code> / <code>canZoom</code>): Toggles interactivity for static audit exports.</li>
             <li><strong>Edge Styling</strong> (<code>smoothEdges</code>): Toggle curved SVG paths versus straight vector lines to maximize link legibility.</li>
             <li><strong>Multi-Cloud Stencil Set</strong> (<code>cspStencilSet</code>): Toggle between <em>Auto (Detect)</em>, <em>AWS</em> (302 icons), <em>Azure</em> (703 icons), and <em>GCP</em> (43 icons across AI, Analytics, Compute, Containers, Database, Identity, Management, Networking, Security, and Storage) to control stencil/icon theme parsing.</li>
+            <li><strong>Canvas Auto-Legend Overlay</strong> (<code>showLegend</code>): When set to <code>true</code>, draws a translucent SVG legend in the bottom-left corner of the canvas summarizing active component icons and counts (preserved inside SVG and PDF exports).</li>
             <li><strong>TKU Enrichment Columns</strong> (<code>icon_key</code>, <code>zta_role</code>, <code>product_name</code>): Optional SPL columns emitted by identity/signature lookups. <code>icon_key</code> selects cloud or vendor icons (e.g., <code>oracle</code>, <code>f5</code>, <code>cisco-ise</code>, <code>hashicorp-vault</code>, <code>palo-alto</code>), <code>zta_role</code> assigns NIST 800-207 Zero-Trust planes (<code>PAP_POLICY</code>, <code>PAP_CREDENTIAL</code>, <code>PDP_PEP</code>, <code>PEP_GATEWAY</code>, <code>PIP_DATA</code>, <code>ICAM</code>), and <code>product_name</code> renders the identified product + role badge on node cards.</li>
             <li><strong>Governance Terminology</strong> (<code>labelIdentityPlane</code> / <code>labelControlPlane</code> / <code>labelDataPlane</code>): Rename the Zero-Trust planes dynamically in the dashboard view. Default labels support emoji prefixes (e.g. ⚙️ Control Plane). Supports dynamic SPL overrides via the <code>zone_name</code> or <code>zone</code> query columns.</li>
             <li><strong>Custom Status Palette</strong> (<code>statusPalette</code>): Map custom status strings (e.g., <code>NonCompliant</code>, <code>EXEMPT</code>) to hex colors (e.g., <code>#FF6B6B</code>, <code>#4ECB71</code>) via a comma-separated format. User configurations augment built-in compliance highlights (e.g., <code>ResourceDeleted</code>).</li>

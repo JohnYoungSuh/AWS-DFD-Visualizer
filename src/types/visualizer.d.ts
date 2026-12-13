@@ -65,6 +65,10 @@ export interface SplunkDataRow {
     icon_id?: string;
     icon?: string;
     stencil?: string;
+    icon_key?: string;
+
+    zta_role?: string;
+    product_name?: string;
 
     configurationItemStatus?: string;
     status?: string;
@@ -95,6 +99,9 @@ export interface NormalizedNode {
     resolvedPlane: ZeroTrustPlane;
     icon: string;
     icon_id: string;
+    icon_key?: string | null;
+    zta_role?: string | null;
+    product_name?: string | null;
     status: string;
     captureTime: number | null;
     vpcId?: string;
@@ -147,6 +154,7 @@ export interface VisualizerConfig {
     enablePhysics?: boolean | string;
     hideEdgesOnDrag?: boolean | string;
     cspStencilSet?: 'auto' | 'aws' | 'azure' | 'gcp';
+    showLegend?: boolean | string;
     governancePreset?: 'standard' | 'zta' | 'business';
     labelIdentityPlane?: string;
     labelControlPlane?: string;

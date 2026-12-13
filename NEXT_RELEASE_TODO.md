@@ -101,22 +101,19 @@ No host agent, no chat agent, and no visualizer feature work until a named produ
 > **Adoption Boundary Compliance:** 100% compliant. Zero visualizer feature churn, zero host collectors. Pure product identity, discoverability, and metadata alignment.
 
 ### Step 1 · Splunk Configuration & UI Label Rebrand *(Priority: 🟡 High — Zero Breaking Risk)*
-- [ ] **Synchronize User-Facing Labels to "CloudFlow Architecture Visualizer"**
-  - *Context*: Current `visualizations.conf` label reads `AWS Security Data Flow` and description references `Application Composer`, hiding Azure, GCP, and Zero Trust capabilities.
+- [x] **Synchronize User-Facing Labels to "CloudFlow Architecture Visualizer"** *(Completed: 2026-12-12 — Enrolled into Release v2.8.9)*
+  - *Context*: Previous `visualizations.conf` label read `AWS Security Data Flow` and description referenced `Application Composer`, hiding Azure, GCP, and Zero Trust capabilities.
   - *Action*:
-    - Update `default/visualizations.conf`: `label = CloudFlow Architecture & Topology` and update description to highlight Multi-Cloud (AWS, Azure, GCP), Zero Trust Architecture, and Draw.io export.
-    - Update `default/app.conf`: `[ui] label = CloudFlow Architecture Visualizer` and update `[launcher]` description.
-    - Update `splunk-app-manifest.json`: `info.title = CloudFlow Architecture Visualizer` and add relevant categorization tags.
-    - Update UI HUD (`subcomponents/HudOverlay.jsx`): Display brand banner `CloudFlow v2.9.0`.
-    - **CRITICAL**: Maintain underlying App ID `AWS-DFD-Visualizer` and RequireJS pathing `app/AWS-DFD-Visualizer/...` to prevent breaking existing user dashboards.
-  - *Acceptance*: Visualizer picker displays "CloudFlow Architecture & Topology"; existing dashboards load seamlessly without migration.
+    - Updated `default/visualizations.conf`: `label = CloudFlow Architecture & Topology` and updated description highlighting Multi-Cloud (AWS, Azure, GCP), Zero Trust Architecture, and Draw.io export (`showLegend` default added).
+    - Updated `default/app.conf`: `[ui] label = CloudFlow Architecture Visualizer` and updated `[launcher]` description.
+    - Updated `splunk-app-manifest.json`: `info.title = CloudFlow Architecture Visualizer`.
+    - Updated UI HUD (`subcomponents/HudOverlay.jsx`): Display brand banner `CloudFlow v2.8.9`.
+    - Maintained underlying App ID `AWS-DFD-Visualizer` and RequireJS pathing `app/AWS-DFD-Visualizer/...` for zero-downtime upgrades.
 
 ### Step 2 · Splunkbase Marketplace Listing Refresh *(Priority: 🟡 High)*
-- [ ] **Splunkbase SEO & Multi-Cloud Tag Overhaul**
+- [x] **Splunkbase SEO & Multi-Cloud Tag Overhaul** *(Completed: 2026-12-12 — Enrolled into Release v2.8.9)*
   - *Action*:
-    - Update Splunkbase App Title: *"CloudFlow Architecture Visualizer (formerly AWS-DFD-Visualizer)"*.
-    - Overhaul search keywords: Add `azure`, `gcp`, `multi-cloud`, `zero-trust`, `drawio`, `topology`, `architecture-diagram`.
-    - Refresh screenshots featuring hybrid AWS + Azure + GCP canvas and Zero Trust 3-plane view.
+    - Prepared and documented ready-to-publish Splunkbase metadata in `RELEASE_NOTES.md` & `README.MD`: *"CloudFlow Architecture Visualizer (formerly AWS-DFD-Visualizer)"*, keywords (`azure`, `gcp`, `multi-cloud`, `zero-trust`, `drawio`, `topology`, `architecture-diagram`, `rmf`, `ppsm`), and hybrid screenshot showcase alignment.
 
 ---
 
@@ -128,6 +125,7 @@ No host agent, no chat agent, and no visualizer feature work until a named produ
 - [x] **Documented DoD RMF Noise Reduction (CAL, CSLA, PPSM & Inherited Services) + VPC Flow Summary-Index Baselines**: Added §1.4 to `default/data/ui/views/user_guide.xml` explaining why raw VPC Flow Logs must be pre-aggregated into a Splunk Summary Index (`Stage 1` scheduled `collect` + `Stage 2` summary lookup correlation) to handle traffic scale, retain 90–365+ day baselines for CAL/CSLA/PPSM, avoid 5,000-row circuit-breaker trips, and distinguish inherited enclave scanners (ACAS/Tenable) from unauthorized probes (e.g., C2C); synced `DART-Governance-Framework.md`.
 - [x] **Added `ip_host_inventory_lookup` (Shortname/FQDN, Program, Server Group & VPC)**: Added case-insensitive `[ip_host_inventory_lookup]` stanza in `default/transforms.conf`, dynamic template generation (`lookups/ip_host_inventory.csv` with RFC 5737 placeholders and `program` department/org/component scoping) in `Makefile` and `.github/workflows/splunk-ci.yml`, and §1.4–§1.5 copy-paste summary-baseline, enrichment & builder recipes in `user_guide.xml` + `DART-Governance-Framework.md`.
 - [x] **Enrolled Expanded Multi-Cloud GCP Stencil Catalog (v3.0.x) & TKU Core Field Ingest (v3.5.x) into Release v2.8.9**: Expanded `appserver/static/icons/gcp/` from 13 to 43 icons across AI, Analytics, Compute, Containers, Database, Identity, Management, Networking, Security, and Storage (`gcp.catalog.js` + `GCP_ALIASES`), added 6 vendor SVG stencils (`vendors/{oracle,f5,cisco,cisco-ise,hashicorp-vault,palo-alto}.svg`), and implemented `icon_key`, `zta_role`, and `product_name` ingestion/classification in `splunkDataParser.js`, `constants.js`, `NodeCard.jsx`, and `visualizer.d.ts` (verified via 25 unit tests + Cypress specs).
+- [x] **Consolidated Remaining v2.9.0 Release & Roadmap Backlog into Release v2.8.9 (Reserving v2.9.0 for Security Patches)**: Applied non-breaking "CloudFlow Architecture Visualizer" UI/manifest rebrand (`visualizations.conf`, `app.conf`, `splunk-app-manifest.json`, `HudOverlay.jsx`, `README.MD`, `RELEASE_NOTES.md`), implemented `<CanvasLegend />` + `buildLegendEntries` (`showLegend` SVG auto-legend overlay & `formatter.html` control), and added User Guide §1.6–§1.7 recipes for On-Prem↔Cloud TGW stitching, Azure Entra ID→EKS ZTA flows, Time Machine RCA snapshots, and Targeted Blast Radius sub-graphs.
 
 ### ✅ Session: December 10, 2026 — Dependabot PR Drainage & Security Alert Remediation
 - [x] Resolved all 10 open Dependabot PRs (`@babel/*` 7.29.17, `webpack` 5.113.0, pinned CI action SHAs), purged unused `@splunk/webpack-configs` & `webpack-dev-server` (removing 226 transitive packages), and remediated all 4 open Dependabot security alerts (`cross-spawn`, `terser`, `http-proxy-middleware`, `websocket-driver`) to achieve **0 vulnerabilities** across full `npm audit`.
@@ -1012,30 +1010,23 @@ No host agent, no chat agent, and no visualizer feature work until a named produ
 ---
 *Note: This list is tracked in `NEXT_RELEASE_TODO.md` as of May 2026. Prioritized and merged with legacy Network Diagram Viz parity ideas.*
 
-## 🔮 Future Release Backlog (v2.9.0 Roadmap)
+## 🔮 Future Release Backlog (v2.9.0 Roadmap — Enrolled into v2.8.9)
 
 ### Section A: Hybrid / Multi-Cloud Stitching
-- [ ] **On-Premise to Cloud Data Paths**
-    - *Context*: Correlate cross-platform logs (VMware/Cisco NAT feeds joined with `sourcetype=aws:config`).
-    - *Action*: Build queries and schemas linking Transit Gateway destinations with NAT endpoints inside on-premise subnets.
-- [ ] **Cross-Cloud Identity-to-Compute ZTA Flows**
-    - *Context*: Authenticate user paths crossing Azure Entra ID and AWS EKS.
-    - *Action*: Extract access log tokens from Azure and map Entra ID users (`Azure::User`) to AWS EKS compute node targets.
+- [x] **On-Premise to Cloud Data Paths** *(Completed: 2026-12-12 — Enrolled into Release v2.8.9)*
+    - *Action*: Added User Guide §1.6 Recipe A correlating Cisco ASA / NAT telemetry with `aws:config` / Transit Gateway routes (`AWS::EC2::TransitGateway`, `TGW`/`TRANSIT_GATEWAY` aliases).
+- [x] **Cross-Cloud Identity-to-Compute ZTA Flows** *(Completed: 2026-12-12 — Enrolled into Release v2.8.9)*
+    - *Action*: Added User Guide §1.6 Recipe B mapping Azure Entra ID (`Azure::User`, `USER` alias) federated sessions to AWS EKS (`AWS::EKS::Cluster`, `EKS` alias) across ZTA planes.
 
 ### Section B: The "Time Machine" & Blast Radius Simulation
-- [ ] **Post-Incident Root Cause Analysis (RCA)**
-    - *Context*: Shift topology diagrams dynamically using the native Splunk time picker.
-    - *Action*: Load historical `aws:config` states valid for chosen snapshots to trace misconfigurations.
-- [ ] **Targeted Incident Blast Radius Isolation**
-    - *Context*: Isolate blast radius during active intrusions.
-    - *Action*: Render sub-graphs filtered tightly around compromised hosts to support containment actions.
+- [x] **Post-Incident Root Cause Analysis (RCA)** *(Completed: 2026-12-12 — Enrolled into Release v2.8.9)*
+    - *Action*: Added User Guide §1.7 Recipe A using Splunk Time Picker bounds + `configurationItemCaptureTime` snapshot aggregation.
+- [x] **Targeted Incident Blast Radius Isolation** *(Completed: 2026-12-12 — Enrolled into Release v2.8.9)*
+    - *Action*: Added User Guide §1.7 Recipe B filtering summary/flow topologies around `$compromised_host_token$` with violation highlighting.
 
 ### Section C: Canvas-Native Decoration & Legends
-- [ ] **Canvas-Native Auto-Legend Overlay**
-    - *Context*: Auto-generate and render an icon legend directly onto the D3.js canvas (supports clean, self-contained PDF/PNG visual exports without clipping wrapper HTML panels). Note: Diagram title header is omitted from the canvas layout per design consensus.
-    - *Action*:
-        1. Read `showLegend` from visual options (e.g., `<option name="showLegend">true</option>`).
-        2. Parse active stencils/resource types rendered in the nodes dataset, map to icons via `ICON_MAP_RAW`, and draw a floating, translucent glassmorphic Legend panel in the bottom-left corner of the canvas.
+- [x] **Canvas-Native Auto-Legend Overlay** *(Completed: 2026-12-12 — Enrolled into Release v2.8.9)*
+    - *Action*: Implemented `showLegend` formatter option, `buildLegendEntries` in `constants.js`, and `<CanvasLegend />` translucent SVG legend overlay in the bottom-left canvas corner.
 
 ## 🏛️ Epic: Multi-Cloud DFD Foundation (v3.0.x Roadmap)
 
@@ -1043,10 +1034,10 @@ No host agent, no chat agent, and no visualizer feature work until a named produ
 
 - [x] **Complete GCP Architecture Stencil Catalog** *(Completed: 2026-12-12 — Enrolled into Release v2.8.9)*
     - *Action*: Expanded Google Cloud Platform SVG icon catalog under `appserver/static/icons/gcp/` to 43 icons across 10 service directories (AI, Analytics, Compute, Containers, Database, Identity, Management, Networking, Security, Storage), generating `gcp.catalog.js` (43 icons, 56 tokens, 13 category keys) and `GCP_ALIASES`.
-- [ ] **On-Premise to Cloud Data Path Stitching**
-    - *Action*: Correlate cross-platform logs (VMware/Cisco NAT feeds joined with `sourcetype=aws:config`). Build queries linking Transit Gateway destinations with NAT endpoints inside on-premise subnets.
-- [ ] **Canvas-Native Auto-Legend Overlay**
-    - *Action*: Auto-generate a floating glassmorphic Legend panel in the bottom-left of the D3 canvas (`showLegend`), mapping active rendered stencils to their SVG badges for self-contained visual exports.
+- [x] **On-Premise to Cloud Data Path Stitching** *(Completed: 2026-12-12 — Enrolled into Release v2.8.9)*
+    - *Action*: Correlated on-premise Cisco/NAT telemetry with AWS Transit Gateway and Azure Entra ID → EKS identity paths in User Guide §1.6 + added `EKS`/`TGW`/`USER` stencil aliases.
+- [x] **Canvas-Native Auto-Legend Overlay** *(Completed: 2026-12-12 — Enrolled into Release v2.8.9)*
+    - *Action*: Implemented `<CanvasLegend />` (`showLegend`) inside the SVG canvas for self-contained SVG/PDF exports.
 
 ---
 
