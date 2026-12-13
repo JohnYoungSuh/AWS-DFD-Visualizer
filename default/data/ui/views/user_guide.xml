@@ -448,10 +448,22 @@
             </tbody>
           </table>
 
-          <h3 style="color: #FF9900; margin-top: 15px;">Noise-Reduction Audit Pattern (ACAS Inherited vs. Unexpected Comply-to-Connect / Unregistered Scan)</h3>
-          <p>Use this SPL pattern to aggregate flows by port with <strong>flow counts</strong>, separate <strong>Approved/Inherited/CSLA</strong> traffic from <strong>Unapproved</strong> traffic, and surface auditable exceptions for the A&amp;A team. Note: keep all lookups customer-owned; this app never ships a populated allow list.</p>
-          <pre style="background-color: #1a222a; color: #5cb85c; padding: 12px; border-radius: 4px; border: 1px solid #333; overflow-x: auto; font-family: monospace; font-size: 12px; line-height: 1.4;"><![CDATA[index=<your_flow_index> sourcetype=<your_flow_sourcetype>
-| stats count as flow_count by src_ip dest_ip protocol dest_port vpc_id
+          <h3 style="color: #FF9900; margin-top: 15px;">Why VPC Flow Logs Must Be Pre-Summarized into a Summary Index</h3>
+          <p>Raw AWS VPC Flow Logs generate millions of packet and session events per hour (including ephemeral return ports, health checks, and transient TCP teardowns). Querying raw flow indexes directly in a dashboard causes Splunk search timeouts, excessive memory consumption during multi-lookup joins, and triggers this visualizer's <strong>5,000-row client-side DoS safety stop</strong>. Instead, use a two-stage <strong>Summary Index</strong> architecture:</p>
+          <ul style="padding-left: 20px;">
+            <li><strong>Volume &amp; Ephemeral Port Compression:</strong> A scheduled search (e.g., hourly via Splunk Saved Search or <code>AWS-DFD-Companion</code>) collapses millions of raw flow events into unique <code>(src_ip, dest_ip, protocol, dest_port, vpc_id)</code> tuples with summed <code>flow_count</code> and <code>total_bytes</code>, storing only compact baseline rows in <code>&lt;your_vpcflow_summary_index&gt;</code>.</li>
+            <li><strong>Longitudinal RMF Baselines (CAL, CSLA &amp; PPSM):</strong> Raw flow indexes often age out in 7–30 days due to storage cost, whereas a summary index retains lightweight behavioral baselines for <strong>90–365+ days</strong> at a fraction of the footprint — enabling the program and A&amp;A team to establish an authoritative system baseline, correlate recurring patterns against <strong>CAL</strong>, <strong>CSLA</strong>, and <strong>PPSM</strong>, and detect 90-day zero-traffic orphan rules.</li>
+          </ul>
+
+          <h4 style="color: #cbd5e1; margin-top: 12px;">Stage 1 — Scheduled Summary Producer (Saved Search into Summary Index)</h4>
+          <pre style="background-color: #1a222a; color: #5cb85c; padding: 12px; border-radius: 4px; border: 1px solid #333; overflow-x: auto; font-family: monospace; font-size: 12px; line-height: 1.4;"><![CDATA[index=<your_raw_vpcflow_index> sourcetype=<your_vpcflow_sourcetype>
+| stats count as flow_count sum(bytes) as total_bytes min(_time) as first_seen max(_time) as last_seen by src_ip dest_ip protocol dest_port action vpc_id
+| collect index=<your_vpcflow_summary_index> sourcetype="dfd:vpcflow:summary"]]></pre>
+
+          <h3 style="color: #FF9900; margin-top: 15px;">Stage 2 — Noise-Reduction Audit Pattern (Summary Index + CAL / CSLA / PPSM &amp; Inherited Services)</h3>
+          <p>Point the visualizer dashboard at your pre-aggregated <code>&lt;your_vpcflow_summary_index&gt;</code> to aggregate multi-day <strong>flow counts</strong>, separate <strong>Approved/Inherited/CSLA</strong> traffic from <strong>Unapproved</strong> traffic, and surface auditable exceptions for the A&amp;A team. Note: keep all lookups customer-owned; this app never ships a populated allow list.</p>
+          <pre style="background-color: #1a222a; color: #5cb85c; padding: 12px; border-radius: 4px; border: 1px solid #333; overflow-x: auto; font-family: monospace; font-size: 12px; line-height: 1.4;"><![CDATA[index=<your_vpcflow_summary_index> sourcetype="dfd:vpcflow:summary"
+| stats sum(flow_count) as flow_count sum(total_bytes) as total_bytes min(first_seen) as first_seen max(last_seen) as last_seen by src_ip dest_ip protocol dest_port vpc_id
 | eval from=src_ip, to=dest_ip
 | lookup <your_asset_inventory> ip as from OUTPUT service_role as src_role
 | lookup <your_ppsm_registry> src_ip dest_ip protocol dest_port OUTPUT ppsm_id

@@ -87,7 +87,7 @@ The visualizer consumes normalized rows matching the DART state lifecycle:
 
 ## 3. RMF Noise Reduction: CAL, CSLA, PPSM & Inherited Controls
 
-To avoid alert fatigue during Assessment & Authorization (A&A) reviews, customer SPL searches correlate live telemetry (`flow_count`, ports, protocols) against four distinct authorization sources (see **User Guide §1.4** for copy-paste SPL recipes):
+To avoid alert fatigue and search-head exhaustion during Assessment & Authorization (A&A) reviews, raw VPC Flow Logs (which generate millions of events per hour with ephemeral return ports and short raw retention) must be **pre-summarized via a scheduled search into a Splunk Summary Index** (`collect` on `(src_ip, dest_ip, protocol, dest_port, vpc_id)` with `flow_count` and `total_bytes`). Retaining this lightweight 90–365+ day baseline allows the program to correlate stable system behavior against four customer-owned authorization sources without hitting search timeouts or the visualizer's 5,000-row circuit breaker (see **User Guide §1.4** for Stage 1 Summary Producer and Stage 2 Dashboard Audit recipes):
 
 1. **PPSM (Ports, Protocols, and Services Management)**: Formally approved boundary-crossing flows (`status="OK"`).
 2. **CAL (Category Assurance List)**: Pre-assessed DoD catalog of ports/protocols and boundary protections; unassessed or restricted ports are flagged `status="NonCompliant"` / `status="violation"`.
