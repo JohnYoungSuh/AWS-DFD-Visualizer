@@ -503,6 +503,88 @@
   </row>
 
   <row>
+    <panel title="1.5. IP-to-Host Inventory Lookup (ip_host_inventory_lookup — Shortname/FQDN, Server Group &amp; VPC)">
+      <html>
+        <div style="font-size: 14px; color: #dcdcdc; line-height: 1.6;">
+          <p>Raw VPC Flow Logs identify endpoints strictly by IP address. This app includes the pre-configured lookup definition <code>ip_host_inventory_lookup</code> (backed by <code>lookups/ip_host_inventory.csv</code> in <code>default/transforms.conf</code> with <code>case_sensitive_match = false</code>) so your searches can enrich both communicating IPs with <strong>hostname</strong> (supporting either <strong>shortname</strong> or <strong>FQDN</strong>), <strong>server_group</strong>, and <strong>vpc_id</strong>.</p>
+
+          <table class="table table-bordered table-striped" style="color: #dcdcdc; width: 100%; border-collapse: collapse; border: 1px solid #444; margin-top: 10px; margin-bottom: 16px;">
+            <thead>
+              <tr style="background-color: #2c3e50; border-bottom: 2px solid #FF9900;">
+                <th style="padding: 10px; border: 1px solid #444;">CSV Column</th>
+                <th style="padding: 10px; border: 1px solid #444;">Purpose</th>
+                <th style="padding: 10px; border: 1px solid #444;">Example Value</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td style="padding: 10px; border: 1px solid #444; font-family: monospace;">ip</td>
+                <td style="padding: 10px; border: 1px solid #444;">Primary host IPv4/IPv6 key matched against VPC Flow <code>src_ip</code> / <code>dest_ip</code>.</td>
+                <td style="padding: 10px; border: 1px solid #444; font-family: monospace;">198.51.100.10</td>
+              </tr>
+              <tr style="background-color: #252a30;">
+                <td style="padding: 10px; border: 1px solid #444; font-family: monospace;">hostname / shortname / fqdn</td>
+                <td style="padding: 10px; border: 1px solid #444;">Supports either shortname (<code>web-01</code>) or FQDN (<code>web-01.example.internal</code>). Use <code>mvindex(split(..., "."), 0)</code> to normalize FQDNs to shortnames when needed.</td>
+                <td style="padding: 10px; border: 1px solid #444; font-family: monospace;">web-01 / web-01.example.internal</td>
+              </tr>
+              <tr>
+                <td style="padding: 10px; border: 1px solid #444; font-family: monospace;">server_group</td>
+                <td style="padding: 10px; border: 1px solid #444;">Functional tier or server group (mapped to visualizer <code>group</code> hull/cluster).</td>
+                <td style="padding: 10px; border: 1px solid #444;">Web-Tier</td>
+              </tr>
+              <tr style="background-color: #252a30;">
+                <td style="padding: 10px; border: 1px solid #444; font-family: monospace;">vpc_id</td>
+                <td style="padding: 10px; border: 1px solid #444;">Cloud VPC / VNet identifier (mapped to <code>vpcId</code> container enclosure).</td>
+                <td style="padding: 10px; border: 1px solid #444; font-family: monospace;">vpc-00000001</td>
+              </tr>
+            </tbody>
+          </table>
+
+          <h3 style="color: #FF9900; margin-top: 15px;">Enrich Both Endpoints (Host + IP, Shortname vs. FQDN, Server Group &amp; VPC)</h3>
+          <p>Enrich both <code>src_ip</code> and <code>dest_ip</code> from your summary index using <code>ip_host_inventory_lookup</code>. Emitting endpoint declarations ensures <strong>both</strong> communicating hosts display their normalized hostname + IP, <code>server_group</code>, and <code>vpcId</code> enclosure cleanly:</p>
+          <pre style="background-color: #1a222a; color: #5cb85c; padding: 12px; border-radius: 4px; border: 1px solid #333; overflow-x: auto; font-family: monospace; font-size: 12px; line-height: 1.4;"><![CDATA[index=<your_vpcflow_summary_index> sourcetype="dfd:vpcflow:summary"
+| stats sum(flow_count) as flow_count by src_ip dest_ip protocol dest_port vpc_id
+| lookup ip_host_inventory_lookup ip as src_ip OUTPUT hostname as src_hostname shortname as src_short fqdn as src_fqdn server_group as src_group vpc_id as src_vpc
+| lookup ip_host_inventory_lookup ip as dest_ip OUTPUT hostname as dest_hostname shortname as dest_short fqdn as dest_fqdn server_group as dest_group vpc_id as dest_vpc
+| eval src_name=coalesce(src_short, mvindex(split(coalesce(src_fqdn, src_hostname), "."), 0), src_fqdn, src_hostname)
+| eval dest_name=coalesce(dest_short, mvindex(split(coalesce(dest_fqdn, dest_hostname), "."), 0), dest_fqdn, dest_hostname)
+| eval src_label=if(isnotnull(src_name) AND src_name!=src_ip, src_name . " (" . src_ip . ")", src_ip)
+| eval dest_label=if(isnotnull(dest_name) AND dest_name!=dest_ip, dest_name . " (" . dest_ip . ")", dest_ip)
+| eval src_vpc_final=coalesce(src_vpc, vpc_id, "Unassigned_VPC")
+| eval dest_vpc_final=coalesce(dest_vpc, vpc_id, "Unassigned_VPC")
+| eval record_type="edge"
+| appendpipe [
+    | stats values(dest_label) as node_label values(dest_group) as server_group values(dest_vpc_final) as vpcId by dest_ip
+    | eval from=dest_ip, to=null(), node_label=mvindex(node_label, 0), group=coalesce(mvindex(server_group, 0), "Unregistered_Host"), vpcId=mvindex(vpcId, 0), plane="Data_Plane", record_type="dest_node"
+  ]
+| eval from=coalesce(from, src_ip)
+| eval to=if(record_type="dest_node", null(), dest_ip)
+| eval node_label=coalesce(node_label, src_label)
+| eval edge_label=if(record_type="dest_node", null(), coalesce(protocol, "tcp") . "/" . coalesce(dest_port, "any") . " (" . flow_count . " flows)")
+| eval group=coalesce(group, src_group, "Unregistered_Host")
+| eval vpcId=coalesce(vpcId, src_vpc_final)
+| eval boundaries=if(record_type="edge", coalesce(src_group, "Unknown") . " -> " . coalesce(dest_group, "Unknown") . " | " . src_vpc_final, null())
+| eval plane=coalesce(plane, "Data_Plane")
+| table from to node_label edge_label boundaries group vpcId plane]]></pre>
+
+          <h4 style="color: #cbd5e1; margin-top: 12px;">Populating ip_host_inventory_lookup from Cloud Metadata / DNS</h4>
+          <pre style="background-color: #1a222a; color: #5cb85c; padding: 12px; border-radius: 4px; border: 1px solid #333; overflow-x: auto; font-family: monospace; font-size: 12px; line-height: 1.4;"><![CDATA[index=<your_aws_index> sourcetype=<your_ec2_or_cmdb_sourcetype>
+| eval ip=coalesce(private_ip, PrivateIpAddress, host_ip)
+| eval fqdn=coalesce(private_dns_name, PrivateDnsName, fqdn)
+| eval raw_name=coalesce(tag_Name, Name, hostname, mvindex(split(fqdn, "."), 0))
+| eval shortname=mvindex(split(coalesce(raw_name, fqdn), "."), 0)
+| eval hostname=coalesce(raw_name, fqdn, shortname)
+| eval server_group=coalesce(tag_ServerGroup, tag_Role, server_group, "Unassigned")
+| eval vpc_id=coalesce(vpc_id, VpcId, "Unassigned_VPC")
+| where isnotnull(ip)
+| stats latest(hostname) as hostname latest(shortname) as shortname latest(fqdn) as fqdn latest(server_group) as server_group latest(vpc_id) as vpc_id by ip
+| outputlookup ip_host_inventory_lookup]]></pre>
+        </div>
+      </html>
+    </panel>
+  </row>
+
+  <row>
     <panel title="2. NIST 800-207 Zero-Trust Architecture (ZTA) Copy-Paste SPL Scenarios">
       <html>
         <div style="font-size: 14px; color: #dcdcdc; line-height: 1.6;">

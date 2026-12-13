@@ -23,12 +23,15 @@ build:
 	mkdir -p dist/$(APP_NAME)
 	# Copy only standard Splunk app folders and files
 	cp -r appserver static default metadata splunk-app-manifest.json dist/$(APP_NAME)/ 2>/dev/null || true
-	# Generate lookup directory and default inventory placeholder dynamically
+	# Generate lookup directory and default inventory placeholders dynamically
 	mkdir -p dist/$(APP_NAME)/lookups
 	echo "resourceId,role,asset_count" > dist/$(APP_NAME)/lookups/my_asset_inventory.csv
 	echo "i-0123456789abcdef0,Policy Plane,1" >> dist/$(APP_NAME)/lookups/my_asset_inventory.csv
 	echo "i-9876543210fedcba0,Data Plane,3" >> dist/$(APP_NAME)/lookups/my_asset_inventory.csv
 	echo "i-11112222333344445,Identity Plane,2" >> dist/$(APP_NAME)/lookups/my_asset_inventory.csv
+	echo "ip,hostname,shortname,fqdn,server_group,vpc_id" > dist/$(APP_NAME)/lookups/ip_host_inventory.csv
+	echo "198.51.100.10,web-01,web-01,web-01.example.internal,Web-Tier,vpc-00000001" >> dist/$(APP_NAME)/lookups/ip_host_inventory.csv
+	echo "198.51.100.20,db-01.example.internal,db-01,db-01.example.internal,Database-Tier,vpc-00000001" >> dist/$(APP_NAME)/lookups/ip_host_inventory.csv
 	# Clean out WSL-specific noise and hidden files from the staging area
 	find dist/$(APP_NAME) -name ".*" -type f -delete
 	find dist/$(APP_NAME) -name "*Zone.Identifier*" -type f -delete
