@@ -4,7 +4,9 @@ import {
     aggregateEdges, 
     worseHopStatus, 
     getEdgeStrokeWidth, 
-    getLinkGeometry 
+    getLinkGeometry,
+    getLinkLabelMetrics,
+    resolveLinkLabelLayouts
 } from '../src/components/AwsDfdVisualizer/parsers/edgeBundler.js';
 
 test('worseHopStatus prioritizes critical violations over warnings and planned states', () => {
@@ -93,4 +95,71 @@ test('getLinkGeometry returns geometry and styling attributes for links', () => 
     assert.equal(plannedGeom.strokeColor, '#FFA500');
     assert.equal(plannedGeom.strokeDash, '6,4');
     assert.equal(plannedGeom.markerEnd, 'url(#arrow-amber)');
+});
+
+const pillBoxFromPos = (link, pos, config = {}) => {
+    const metrics = getLinkLabelMetrics(link, config);
+    const pillH = metrics.pillHeight || metrics.badgeHeight;
+    return {
+        x1: pos.midX - metrics.totalWidth / 2,
+        y1: pos.midY - pillH / 2,
+        x2: pos.midX + metrics.totalWidth / 2,
+        y2: pos.midY - pillH / 2 + metrics.totalHeight
+    };
+};
+
+const aabbOverlap = (a, b) => a.x1 < b.x2 && a.x2 > b.x1 && a.y1 < b.y2 && a.y2 > b.y1;
+
+test('resolveLinkLabelLayouts separates crossing Zero-Trust edge labels with identical midpoints', () => {
+    const nodes = [
+        { id: 'iam-user', x: 200, y: 100 },
+        { id: 'iam-admin', x: 600, y: 100 },
+        { id: 'app-1', x: 600, y: 500 },
+        { id: 'app-2', x: 200, y: 500 }
+    ];
+    const links = [
+        { source: nodes[0], target: nodes[2], label: 'HTTPS/443', boundaries: 'vpc-prod', status: 'OK', count: 12 },
+        { source: nodes[1], target: nodes[3], label: 'SSH/22', boundaries: 'vpc-mgmt', status: 'violation', count: 4 }
+    ];
+
+    const layouts = resolveLinkLabelLayouts(links, nodes, { layoutMode: 'zero-trust' }, true);
+    assert.equal(layouts.size, 2);
+
+    const pos0 = layouts.get(0);
+    const pos1 = layouts.get(1);
+    assert.ok(pos0 && pos1);
+    assert.equal(aabbOverlap(pillBoxFromPos(links[0], pos0), pillBoxFromPos(links[1], pos1)), false);
+    assert.ok(pos0.isOffset || pos1.isOffset);
+});
+
+test('resolveLinkLabelLayouts separates same-row horizontal edge pills and avoids intermediate node cards', () => {
+    const nodes = [
+        { id: 'alb', x: 150, y: 550, width: 280, height: 100 },
+        { id: 'waf', x: 500, y: 550, width: 280, height: 100 },
+        { id: 'app', x: 850, y: 550, width: 280, height: 100 },
+        { id: 'db', x: 1200, y: 550, width: 280, height: 100 }
+    ];
+    const links = [
+        { source: nodes[0], target: nodes[3], label: 'TCP/443 (52 flows)', status: 'OK' },
+        { source: nodes[1], target: nodes[2], label: 'TCP/8080 (18 flows)', status: 'OK' }
+    ];
+
+    const layouts = resolveLinkLabelLayouts(links, nodes, { layoutMode: 'zero-trust' }, true);
+    assert.equal(layouts.size, 2);
+
+    const box0 = pillBoxFromPos(links[0], layouts.get(0));
+    const box1 = pillBoxFromPos(links[1], layouts.get(1));
+    assert.equal(aabbOverlap(box0, box1), false);
+});
+
+test('getLinkGeometry computes arc-shifted midpoint in Force mode when smoothEdges is true', () => {
+    const source = { id: 'a', x: 100, y: 300 };
+    const target = { id: 'b', x: 500, y: 300 };
+    const link = { source, target, label: 'HTTPS/443', status: 'OK' };
+
+    const smoothGeom = getLinkGeometry(link, { layoutMode: 'force', smoothEdges: 'true' }, false, target, source);
+    const straightGeom = getLinkGeometry(link, { layoutMode: 'force', smoothEdges: 'false' }, false, target, source);
+
+    assert.equal(straightGeom.midY, 300);
+    assert.ok(smoothGeom.midY < 300);
 });

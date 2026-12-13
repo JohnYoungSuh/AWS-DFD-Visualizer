@@ -1,6 +1,6 @@
 # Lessons Learned & Technical Roadmap
 
-Engineering reference documenting resolved architectural constraints (**LL-001 through LL-015**) and the forward roadmap governed by the **October 17, 2026 Standing Adoption Boundary**.
+Engineering reference documenting resolved architectural constraints (**LL-001 through LL-016**) and the forward roadmap governed by the **October 17, 2026 Standing Adoption Boundary**.
 
 ---
 
@@ -8,6 +8,7 @@ Engineering reference documenting resolved architectural constraints (**LL-001 t
 
 | Ref ID | Focus Area | Root Cause | Engineering Solution |
 |---|---|---|---|
+| **LL-016** | **Edge Label Anti-Overlap & SVG Z-Order** | Calculating `(midX, midY)` independently per edge caused crossing/parallel ports, flow counts, and boundary pills to stack identically, while painting `<LinkLabel>` before `<NodeCard>` occluded pills and `.link-label-group rect` turned sub-badges white-on-white. | Added `resolveLinkLabelLayouts` two-pass AABB staggering + leader lines in `edgeBundler.js`, Force-mode arc midpoints, dedicated `<g className="link-labels">` layer after `<g className="nodes">`, and `.link-label-group > rect` CSS scoping. |
 | **LL-015** | **Modular Architecture Decomposition & Sub-Second Testing** | Monolithic ~3,800-line React/D3 component increased cognitive load and Cypress Electron headless startup in WSL failed with code 132. | Decomposed component into domain-isolated parsers, hooks, and subcomponents, reducing orchestrator by ~90% to 395 lines; added native Node.js 22 `node:test` suite running 20 unit tests in 82ms without display servers. |
 | **LL-014** | **DoD OPSEC & CUI Hygiene: Defense-in-Depth Sanitization** | Non-production mock IPs (`45.33.32.1`), local developer container names (`splunk-emass`), and typographical acronyms (`MKTL` $\to$ Splunk `MLTK`) trigger false-positive OPSEC/CUI findings. | Enforce RFC 5737 documentation subnets (`198.51.100.0/24`) for test fixtures; use neutral developer tooling targets (`splunk-dev`); strictly use official public product acronyms (Splunk MLTK for Machine Learning Toolkit); decouple boundaries from layout planes; document false-positive audit triage formally in `SECURITY.md`. |
 | **LL-013** | **Zero-Linger Pre-Release Dependency Drainage** | Tagging releases while Dependabot PRs linger leaves manifests out of sync, triggers Dependabot 30-day auto-rebase abandonment, and masks CI runner deprecations (e.g. Ubuntu 26.04 dropping Python 3.9). | Hard release gate: release version bumps, git tags, and `.spl` packaging are strictly blocked until `gh pr list` reports 0 open PRs, Dependabot alerts report 0 open items, and `npm audit` reports 0 vulnerabilities. |

@@ -2153,4 +2153,39 @@ describe('TC-AUT-v2.8.3-B: Configurable Status Palettes', () => {
             cy.get('g.node-card').contains('Data App Server').should('be.visible');
         });
     });
+
+    it('separates crossing Zero-Trust edge label capsules so ports and boundary badges do not stack on top of each other', () => {
+        const crossingData = {
+            fields: [
+                { name: 'from' }, { name: 'to' }, { name: 'type' }, { name: 'node_label' },
+                { name: 'edge_label' }, { name: 'plane' }, { name: 'boundaries' }, { name: 'status' }
+            ],
+            rows: [
+                ['iam-user', 'app-2', 'AWS::IAM::User', 'Dev User', 'HTTPS/443', 'Identity_Plane', 'vpc-prod', 'OK'],
+                ['iam-admin', 'app-1', 'AWS::IAM::Role', 'Admin Role', 'SSH/22', 'Identity_Plane', 'vpc-mgmt', 'violation'],
+                ['app-1', null, 'AWS::EC2::Instance', 'App Node 1', null, 'Data_Plane', null, 'OK'],
+                ['app-2', null, 'AWS::EC2::Instance', 'App Node 2', null, 'Data_Plane', null, 'OK']
+            ]
+        };
+
+        mount(
+            <div style={{ width: 1200, height: 800 }}>
+                <AwsDfdVisualizer
+                    data={crossingData}
+                    config={{ layoutMode: 'zero-trust' }}
+                    width={1200}
+                    height={800}
+                    isDarkTheme={true}
+                />
+            </div>
+        );
+
+        cy.wait(500);
+        cy.get('g.link-label-group').should('have.length', 2).then(($groups) => {
+            const box0 = $groups[0].getBoundingClientRect();
+            const box1 = $groups[1].getBoundingClientRect();
+            const overlap = box0.left < box1.right && box0.right > box1.left && box0.top < box1.bottom && box0.bottom > box1.top;
+            expect(overlap).to.be.false;
+        });
+    });
 });

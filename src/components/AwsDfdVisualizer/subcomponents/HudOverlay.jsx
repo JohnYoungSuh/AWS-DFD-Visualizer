@@ -84,7 +84,7 @@ export const HudOverlay = ({
                 .svg-canvas[data-lod="active"] .concentric-ring { display: none; }
                 .svg-canvas[data-lod="active"] .link-label-group { display: none; }
                 .svg-canvas[data-lod="active"] .node-card rect { filter: none !important; }
-                .link-label-group rect {
+                .link-label-group > rect {
                     fill: #ffffff !important;
                 }
                 @keyframes pulsing-red-border {

@@ -22,7 +22,7 @@ import {
     HudOverlay, 
     VisualizerErrorBoundary 
 } from './subcomponents';
-import { exportToDrawio, exportToSvg, parseCsvLine } from './parsers';
+import { exportToDrawio, exportToSvg, parseCsvLine, resolveLinkLabelLayouts } from './parsers';
 import { sanitizeSplunkToken, validateColumnSpl, sanitizePlaneTitle } from './constants';
 
 export const AwsDfdVisualizer = ({ data, config = {}, width, height, isDarkTheme = false, onDrilldown }) => {
@@ -295,6 +295,8 @@ export const AwsDfdVisualizer = ({ data, config = {}, width, height, isDarkTheme
     }
 
     const nanNodes = nodes.filter(n => isNaN(n.x)).length;
+    const nodeById = new Map(nodes.map(n => [n.id, n]));
+    const labelLayouts = resolveLinkLabelLayouts(links, nodes, config, isZeroTrust, globalAdapter);
 
     return (
         <div style={{ width: '100%', height: '100%', minHeight: '400px', overflow: 'hidden', background: 'transparent', position: 'relative' }}>
@@ -369,22 +371,8 @@ export const AwsDfdVisualizer = ({ data, config = {}, width, height, isDarkTheme
                                 config={config} 
                                 onLinkClick={handleLinkClick} 
                                 isZeroTrust={isZeroTrust}
-                                targetNode={nodes.find(n => n.id === (typeof link.target === 'object' ? link.target.id : link.target))}
-                                sourceNode={nodes.find(n => n.id === (typeof link.source === 'object' ? link.source.id : link.source))}
-                                onMouseEnter={() => setHoveredLinkIdx(idx)}
-                                onMouseLeave={() => setHoveredLinkIdx(null)}
-                            />
-                        ))}
-                        {links.map((link, idx) => (
-                            <LinkLabel 
-                                key={`link-label-${idx}`} 
-                                link={link} 
-                                config={config} 
-                                onLinkClick={handleLinkClick} 
-                                isZeroTrust={isZeroTrust}
-                                targetNode={nodes.find(n => n.id === (typeof link.target === 'object' ? link.target.id : link.target))}
-                                sourceNode={nodes.find(n => n.id === (typeof link.source === 'object' ? link.source.id : link.source))}
-                                isHovered={hoveredLinkIdx === idx}
+                                targetNode={nodeById.get(typeof link.target === 'object' ? link.target.id : link.target)}
+                                sourceNode={nodeById.get(typeof link.source === 'object' ? link.source.id : link.source)}
                                 onMouseEnter={() => setHoveredLinkIdx(idx)}
                                 onMouseLeave={() => setHoveredLinkIdx(null)}
                             />
@@ -413,6 +401,24 @@ export const AwsDfdVisualizer = ({ data, config = {}, width, height, isDarkTheme
                                 />
                             );
                         })}
+                    </g>
+
+                    <g className="link-labels" style={{ opacity: isDragging ? 0 : 1, transition: 'opacity 0.2s' }}>
+                        {links.map((link, idx) => (
+                            <LinkLabel 
+                                key={`link-label-${idx}`} 
+                                link={link} 
+                                config={config} 
+                                onLinkClick={handleLinkClick} 
+                                isZeroTrust={isZeroTrust}
+                                targetNode={nodeById.get(typeof link.target === 'object' ? link.target.id : link.target)}
+                                sourceNode={nodeById.get(typeof link.source === 'object' ? link.source.id : link.source)}
+                                isHovered={hoveredLinkIdx === idx}
+                                resolvedPosition={labelLayouts.get(idx)}
+                                onMouseEnter={() => setHoveredLinkIdx(idx)}
+                                onMouseLeave={() => setHoveredLinkIdx(null)}
+                            />
+                        ))}
                     </g>
                 </g>
             </svg>

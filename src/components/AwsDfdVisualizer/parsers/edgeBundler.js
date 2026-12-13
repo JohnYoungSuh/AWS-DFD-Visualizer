@@ -307,6 +307,15 @@ export const getLinkGeometry = (link, config, isZeroTrust, targetNode, sourceNod
         d = smoothEdges 
             ? `M${source.x},${source.y}A${drNew},${drNew} 0 0,1 ${tX},${tY}`
             : `M${source.x},${source.y} L${tX},${tY}`;
+
+        if (smoothEdges) {
+            const dxChord = target.x - source.x;
+            const dyChord = target.y - source.y;
+            const chordLen = Math.sqrt(dxChord * dxChord + dyChord * dyChord) || 1;
+            const bow = Math.min(48, chordLen * 0.134);
+            midX = (source.x + target.x) / 2 + (dyChord / chordLen) * bow;
+            midY = (source.y + target.y) / 2 - (dxChord / chordLen) * bow;
+        }
     }
 
     const isZeroTrustColors = isZeroTrust || isStaticBlueprint;
@@ -329,4 +338,190 @@ export const getLinkGeometry = (link, config, isZeroTrust, targetNode, sourceNod
     }
 
     return { d, midX, midY, isViolated, isNonCompliant, isPlanned, strokeColor, strokeDash, markerEnd };
+};
+
+export const getLinkLabelMetrics = (link, config, flags = {}) => {
+    const sizeConf = config?.linkTextSize || 'medium';
+    let fontSize = 14;
+    if (sizeConf === 'small') fontSize = 10;
+    else if (sizeConf === 'large') fontSize = 18;
+    else if (sizeConf === 'extraLarge') fontSize = 22;
+
+    const { isViolated = false, isNonCompliant = false, isPlanned = false } = flags;
+    const prefix = isViolated ? '⚠️ ' : (isNonCompliant ? '⚠️ ' : (isPlanned ? '📋 ' : ''));
+    const labelText = link?.label ? `${prefix}${link.label}` : '';
+    const charWidth = fontSize * 0.58;
+    const pillHeight = fontSize + 16;
+    const pillWidth = labelText ? Math.max(80, Math.ceil(labelText.length * charWidth) + 24) : 0;
+
+    const hasBoundaries = Boolean(link?.boundaries);
+    const boundaryLabel = hasBoundaries ? `🔒 ${link.boundaries}` : '';
+    const badgeFontSize = Math.max(9, fontSize - 4);
+    const boundaryBadgeWidth = hasBoundaries ? (Math.ceil(boundaryLabel.length * badgeFontSize * 0.58) + 16) : 0;
+    const badgeHeight = badgeFontSize + 8;
+
+    const totalWidth = Math.max(pillWidth, boundaryBadgeWidth);
+    const totalHeight = labelText
+        ? pillHeight + (hasBoundaries ? badgeHeight + 4 : 0)
+        : (hasBoundaries ? badgeHeight : 0);
+
+    return {
+        fontSize,
+        pillWidth,
+        pillHeight,
+        displayLabel: labelText,
+        hasBoundaries,
+        boundaryLabel,
+        badgeFontSize,
+        boundaryBadgeWidth,
+        badgeHeight,
+        totalWidth,
+        totalHeight
+    };
+};
+
+const boxesOverlap = (a, b) =>
+    a.x1 < b.x2 && a.x2 > b.x1 && a.y1 < b.y2 && a.y2 > b.y1;
+
+/**
+ * Resolves non-overlapping coordinates for all link label capsules and boundary badges.
+ * Uses deterministic AABB stagger offsets around each edge midpoint to eliminate
+ * label-on-label stacking and reduce node-card occlusion across all layout modes.
+ */
+export const resolveLinkLabelLayouts = (links = [], nodes = [], config = {}, isZeroTrust = false, globalAdapter = null) => {
+    const positions = new Map();
+    if (!Array.isArray(links) || links.length === 0 || !Array.isArray(nodes) || nodes.length === 0) {
+        return positions;
+    }
+
+    const nodeMap = new Map();
+    const designLayout = config?.designLayoutDashboard || 'default';
+    const defaultW = designLayout === 'compact' ? 220 : (designLayout === 'expanded' ? 340 : 280);
+    const defaultH = designLayout === 'compact' ? 80 : (designLayout === 'expanded' ? 120 : 100);
+    const nodeObstacles = [];
+
+    nodes.forEach(n => {
+        if (!n || !n.id) return;
+        nodeMap.set(n.id, n);
+        if (typeof n.x !== 'number' || isNaN(n.x) || typeof n.y !== 'number' || isNaN(n.y)) return;
+        if (isZeroTrust) {
+            const type = (n.type || '').toUpperCase();
+            if (globalAdapter?.isNetworkContainer(type) || globalAdapter?.isSubnetworkContainer(type) || type === 'CLOUD_REGION') {
+                return;
+            }
+        }
+        const hw = (n.width || defaultW) / 2;
+        const hh = (n.height || defaultH) / 2;
+        nodeObstacles.push({
+            x1: n.x - hw - 6,
+            y1: n.y - hh - 6,
+            x2: n.x + hw + 6,
+            y2: n.y + hh + 6
+        });
+    });
+
+    const items = [];
+    links.forEach((link, idx) => {
+        if (!link || (!link.label && !link.boundaries)) return;
+        const srcId = typeof link.source === 'object' ? link.source.id : link.source;
+        const tgtId = typeof link.target === 'object' ? link.target.id : link.target;
+        const sourceNode = nodeMap.get(srcId);
+        const targetNode = nodeMap.get(tgtId);
+        const geom = getLinkGeometry(link, config, isZeroTrust, targetNode, sourceNode);
+        if (!geom || isNaN(geom.midX) || isNaN(geom.midY)) return;
+
+        const metrics = getLinkLabelMetrics(link, config, geom);
+        if (!metrics.totalWidth || !metrics.totalHeight) return;
+
+        items.push({
+            idx,
+            anchorX: geom.midX,
+            anchorY: geom.midY,
+            w: metrics.totalWidth,
+            h: metrics.totalHeight,
+            pillH: metrics.pillHeight || metrics.badgeHeight
+        });
+    });
+
+    // Sort top-to-bottom, left-to-right for stable symmetric staggering
+    items.sort((a, b) => (a.anchorY - b.anchorY) || (a.anchorX - b.anchorX) || (a.idx - b.idx));
+
+    const placedBoxes = [];
+    const padX = 6;
+    const padY = 6;
+
+    // Fast path cap for extremely dense 1,000+ edge graphs
+    const maxRings = items.length > 250 ? 2 : 8;
+
+    items.forEach(item => {
+        const stepY = item.h + padY * 2 + 4;
+        const stepX = Math.max(96, Math.round(item.w * 0.55) + padX * 2 + 4);
+
+        const makeBox = (cx, cy) => ({
+            x1: cx - item.w / 2 - padX,
+            y1: cy - item.pillH / 2 - padY,
+            x2: cx + item.w / 2 + padX,
+            y2: cy - item.pillH / 2 + item.h + padY
+        });
+
+        const buildCandidates = () => {
+            const cands = [{ x: item.anchorX, y: item.anchorY }];
+            for (let r = 1; r <= maxRings; r++) {
+                cands.push({ x: item.anchorX, y: item.anchorY - r * stepY });
+                cands.push({ x: item.anchorX, y: item.anchorY + r * stepY });
+                cands.push({ x: item.anchorX - r * stepX * 0.5, y: item.anchorY });
+                cands.push({ x: item.anchorX + r * stepX * 0.5, y: item.anchorY });
+                if (r <= 4) {
+                    cands.push({ x: item.anchorX - stepX * 0.5, y: item.anchorY - r * stepY });
+                    cands.push({ x: item.anchorX + stepX * 0.5, y: item.anchorY - r * stepY });
+                    cands.push({ x: item.anchorX - stepX * 0.5, y: item.anchorY + r * stepY });
+                    cands.push({ x: item.anchorX + stepX * 0.5, y: item.anchorY + r * stepY });
+                }
+            }
+            return cands;
+        };
+
+        const candidates = buildCandidates();
+        let chosen = null;
+
+        // Pass 1: avoid both placed label pills and node cards
+        for (const cand of candidates) {
+            const box = makeBox(cand.x, cand.y);
+            const hitsLabel = placedBoxes.some(pb => boxesOverlap(box, pb));
+            if (hitsLabel) continue;
+            const hitsNode = nodeObstacles.some(nb => boxesOverlap(box, nb));
+            if (!hitsNode) {
+                chosen = { x: cand.x, y: cand.y, box };
+                break;
+            }
+        }
+
+        // Pass 2 fallback: guarantee zero label-on-label overlap even in tight clusters
+        if (!chosen) {
+            for (const cand of candidates) {
+                const box = makeBox(cand.x, cand.y);
+                const hitsLabel = placedBoxes.some(pb => boxesOverlap(box, pb));
+                if (!hitsLabel) {
+                    chosen = { x: cand.x, y: cand.y, box };
+                    break;
+                }
+            }
+        }
+
+        if (!chosen) {
+            chosen = { x: item.anchorX, y: item.anchorY, box: makeBox(item.anchorX, item.anchorY) };
+        }
+
+        placedBoxes.push(chosen.box);
+        const shiftDist = Math.hypot(chosen.x - item.anchorX, chosen.y - item.anchorY);
+        positions.set(item.idx, {
+            midX: chosen.x,
+            midY: chosen.y,
+            anchorX: item.anchorX,
+            anchorY: item.anchorY,
+            isOffset: shiftDist > 12
+        });
+    });
+
+    return positions;
 };
