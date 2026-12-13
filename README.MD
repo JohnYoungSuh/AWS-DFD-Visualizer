@@ -81,6 +81,7 @@ Include a description of the issue, affected components, and step-by-step reprod
 - **Draw.io Export**: Exports canvas coordinates and relationships to standard Draw.io XML (mxGraphModel).
 - **CSV Console Mode**: Paste raw CSV edge tables directly into a client-side console overlay for instant layout testing.
 - **JIT SPL Drilldowns**: Interpolate clicked node/link attributes into search tokens with `sanitizeSplunkToken` injection defense.
+- **Multi-Cloud Stencils & TKU Field Support**: 1,048 cloud icons (`302` AWS, `703` Azure V24, `43` GCP) plus vendor SVGs (`Oracle`, `F5`, `Cisco`, `Cisco ISE`, `HashiCorp Vault`, `Palo Alto`) and native TKU enrichment fields (`icon_key`, `zta_role`, `product_name`).
 
 ---
 

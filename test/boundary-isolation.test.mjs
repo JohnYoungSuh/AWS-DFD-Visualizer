@@ -71,3 +71,12 @@ test('parseSplunkData extracts boundaries into link attributes without corruptin
     assert.equal(parsed.links.length, 1);
     assert.equal(parsed.links[0].boundaries, 'FedRAMP High Boundary');
 });
+
+test('resolveNodePlane classifies NIST 800-207 TKU zta_role values accurately', () => {
+    assert.equal(resolveNodePlane({ id: 'a', zta_role: 'PAP_POLICY', type: 'Resource' }), ZERO_TRUST_PLANES.POLICY);
+    assert.equal(resolveNodePlane({ id: 'b', zta_role: 'PAP_CREDENTIAL', type: 'Resource' }), ZERO_TRUST_PLANES.POLICY);
+    assert.equal(resolveNodePlane({ id: 'c', zta_role: 'PDP_PEP', type: 'Resource' }), ZERO_TRUST_PLANES.CONTROL);
+    assert.equal(resolveNodePlane({ id: 'd', zta_role: 'PEP_GATEWAY', type: 'Resource' }), ZERO_TRUST_PLANES.CONTROL);
+    assert.equal(resolveNodePlane({ id: 'e', zta_role: 'PIP_DATA', type: 'Resource' }), ZERO_TRUST_PLANES.DATA);
+    assert.equal(resolveNodePlane({ id: 'f', zta_role: 'ICAM', type: 'Resource' }), ZERO_TRUST_PLANES.IDENTITY);
+});

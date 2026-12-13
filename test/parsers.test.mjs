@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseSplunkData, safeId, parseSecurityGroups, parseCsvLine } from '../src/components/AwsDfdVisualizer/parsers/splunkDataParser.js';
+import { getIconPath, ZERO_TRUST_PLANES } from '../src/components/AwsDfdVisualizer/constants.js';
+import { CSP_REGISTRY } from '../src/components/AwsDfdVisualizer/stencils/index.js';
 
 test('safeId normalizes ARNs and colons/slashes', () => {
     assert.equal(safeId('arn:aws:lambda:us-east-1:123456789012:function:my-function'), 'arn-aws-lambda-us-east-1-123456789012-function-my-function');
@@ -100,4 +102,39 @@ test('parseSplunkData handles empty or invalid inputs gracefully', () => {
     assert.deepEqual(parseSplunkData({}), { nodes: [], links: [] });
     assert.deepEqual(parseSplunkData({ rows: [] }), { nodes: [], links: [] });
     assert.deepEqual(parseSplunkData({ results: [] }), { nodes: [], links: [] });
+});
+
+test('parseSplunkData ingests TKU fields (icon_key, zta_role, product_name) and resolves GCP + vendor icons', () => {
+    const data = {
+        fields: [
+            { name: 'from' }, { name: 'to' }, { name: 'type' }, { name: 'node_label' },
+            { name: 'edge_label' }, { name: 'icon_key' }, { name: 'zta_role' }, { name: 'product_name' }
+        ],
+        rows: [
+            ['vault-01', 'db-01', 'Resource', 'Secret Store', 'TCP/8200', 'hashicorp-vault', 'PAP_CREDENTIAL', 'HashiCorp Vault'],
+            ['db-01', null, 'Resource', 'Core DB', null, 'oracle', 'PIP_DATA', 'Oracle DB Cluster'],
+            ['gke-01', 'bq-01', 'GCP::Containers::GKE', 'K8s Cluster', 'gRPC/443', 'gke', null, null],
+            ['bq-01', null, 'GCP::Analytics::BigQuery', 'Warehouse', null, null, null, null]
+        ]
+    };
+
+    const parsed = parseSplunkData(data);
+    assert.equal(parsed.nodes.length, 4);
+
+    const vault = parsed.nodes.find(n => n.id === 'vault-01');
+    assert.equal(vault.icon_key, 'hashicorp-vault');
+    assert.equal(vault.zta_role, 'PAP_CREDENTIAL');
+    assert.equal(vault.product_name, 'HashiCorp Vault');
+    assert.equal(vault.resolvedPlane, ZERO_TRUST_PLANES.POLICY);
+    assert.ok(getIconPath(vault, CSP_REGISTRY.aws, CSP_REGISTRY.aws, 'icons/generic.svg').endsWith('icons/vendors/hashicorp-vault.svg'));
+
+    const oracle = parsed.nodes.find(n => n.id === 'db-01');
+    assert.equal(oracle.resolvedPlane, ZERO_TRUST_PLANES.DATA);
+    assert.ok(getIconPath(oracle, CSP_REGISTRY.aws, CSP_REGISTRY.aws, 'icons/generic.svg').endsWith('icons/vendors/oracle.svg'));
+
+    const gke = parsed.nodes.find(n => n.id === 'gke-01');
+    assert.ok(getIconPath(gke, CSP_REGISTRY.gcp, CSP_REGISTRY.gcp, 'icons/generic.svg').endsWith('icons/gcp/containers/gke.svg'));
+
+    const bq = parsed.nodes.find(n => n.id === 'bq-01');
+    assert.ok(getIconPath(bq, CSP_REGISTRY.gcp, CSP_REGISTRY.gcp, 'icons/generic.svg').endsWith('icons/gcp/analytics/bigquery.svg'));
 });

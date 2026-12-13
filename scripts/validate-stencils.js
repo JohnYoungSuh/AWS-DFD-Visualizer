@@ -132,6 +132,27 @@ function validateAliases() {
     console.log('✅ All alias overlay targets verified successfully in catalogs.');
 }
 
+function validateGenericStencils() {
+    const fullPath = path.join(STENCILS_DIR, 'generic.js');
+    const content = fs.readFileSync(fullPath, 'utf8');
+    const match = content.match(/stencils:\s*({[\s\S]*?})\s*\n};/);
+    if (!match) return;
+    const jsonStr = match[1].replace(/'/g, '"').replace(/,\s*}/g, '}');
+    const map = JSON.parse(jsonStr);
+    let errors = 0;
+    for (const [token, relPath] of Object.entries(map)) {
+        const targetDiskPath = path.join(ICON_DIR, relPath);
+        if (!fs.existsSync(targetDiskPath)) {
+            console.error(`[ERROR] generic.js token '${token}' points to missing file: ${relPath}`);
+            errors++;
+        }
+    }
+    if (errors > 0) {
+        throw new Error(`Generic/Vendor stencil validation failed with ${errors} error(s).`);
+    }
+    console.log(`✅ All ${Object.keys(map).length} generic/vendor stencil paths verified on disk.`);
+}
+
 function main() {
     console.log('Starting stencil validation against on-disk SVGs...');
     validateCatalog('aws.catalog.js');
@@ -141,6 +162,7 @@ function main() {
 
     validateCategoryDefaults();
     validateAliases();
+    validateGenericStencils();
 }
 
 try {

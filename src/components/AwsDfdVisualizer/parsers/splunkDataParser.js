@@ -103,7 +103,7 @@ export const parseSplunkData = (data) => {
     const rawLinks = [];
 
     rows.forEach(row => {
-        let rawFrom, rawTo, rawType, rawLabel, rawEdge, rawGroup, rawIcon, rawStatus, suppConfig, captureTime;
+        let rawFrom, rawTo, rawType, rawLabel, rawEdge, rawGroup, rawIcon, rawIconKey, rawZtaRole, rawProductName, rawStatus, suppConfig, captureTime;
         let rawVpcId, rawSubnetId, securityGroups, rawNodeDrilldown, rawLinkDrilldown, rawZoneName, rawPlane, rawDestPlane;
         let rawBoundaries;
         
@@ -114,7 +114,10 @@ export const parseSplunkData = (data) => {
             rawLabel = row?.resourceName || row?.resource_name || row?.display_name || row?.node_label || row?.label;
             rawEdge  = row?.relationshipName || row?.relationship_name || row?.edge_label || row?.link_text;
             rawGroup = row?.group || 'Default';
-            rawIcon  = row?.icon_id || row?.icon || row?.stencil;
+            rawIcon  = row?.icon_key || row?.icon_id || row?.icon || row?.stencil;
+            rawIconKey = row?.icon_key || null;
+            rawZtaRole = row?.zta_role || row?.ztaRole || null;
+            rawProductName = row?.product_name || row?.productName || null;
             rawStatus = row?.configurationItemStatus || row?.status;
             suppConfig = row?.supplementaryConfiguration || row?.supplementary_configuration;
             captureTime = row?.configurationItemCaptureTime || row?.captureTime || row?.capture_time || null;
@@ -137,8 +140,14 @@ export const parseSplunkData = (data) => {
             const iEdge = indexOfFirstField(fields, ['relationshipname', 'relationship_name', 'edge_label', 'link_text']);
             rawEdge  = (row && iEdge > -1) ? row[iEdge] : '';
             rawGroup = (row && fields.indexOf('group') > -1) ? row[fields.indexOf('group')] : 'Default';
-            const iIcon = indexOfFirstField(fields, ['icon_id', 'icon', 'stencil']);
+            const iIcon = indexOfFirstField(fields, ['icon_key', 'icon_id', 'icon', 'stencil']);
             rawIcon  = (row && iIcon > -1) ? row[iIcon] : '';
+            const iIconKey = fields.indexOf('icon_key');
+            rawIconKey = (row && iIconKey > -1) ? row[iIconKey] : null;
+            const iZtaRole = indexOfFirstField(fields, ['zta_role', 'ztarole']);
+            rawZtaRole = (row && iZtaRole > -1) ? row[iZtaRole] : null;
+            const iProductName = indexOfFirstField(fields, ['product_name', 'productname']);
+            rawProductName = (row && iProductName > -1) ? row[iProductName] : null;
             const iStatus = Math.max(fields.indexOf('configurationitemstatus'), fields.indexOf('status'));
             rawStatus = (row && iStatus > -1) ? row[iStatus] : '';
             const iSupp = Math.max(fields.indexOf('supplementaryconfiguration'), fields.indexOf('supplementary_configuration'));
@@ -173,6 +182,9 @@ export const parseSplunkData = (data) => {
         const edge  = ensureString(rawEdge);
         const group = ensureString(rawZoneName) || ensureString(rawGroup) || 'Default';
         const icon  = ensureString(rawIcon);
+        const icon_key = ensureString(rawIconKey) || icon;
+        const zta_role = ensureString(rawZtaRole);
+        const product_name = ensureString(rawProductName);
         const status = ensureString(rawStatus);
         const vpcId = ensureString(rawVpcId);
         const subnetId = ensureString(rawSubnetId);
@@ -212,6 +224,9 @@ export const parseSplunkData = (data) => {
                 dest_plane: ensureString(rawDestPlane) || null,
                 icon, 
                 icon_id: icon,
+                icon_key: icon_key || null,
+                zta_role: zta_role || null,
+                product_name: product_name || null,
                 status, 
                 captureTime: parsedTime, 
                 vpcId, 
@@ -246,6 +261,16 @@ export const parseSplunkData = (data) => {
             if (icon && !existingNode.icon) {
                 existingNode.icon = icon;
                 existingNode.icon_id = icon;
+            }
+            if (icon_key && !existingNode.icon_key) {
+                existingNode.icon_key = icon_key;
+            }
+            if (zta_role && !existingNode.zta_role) {
+                existingNode.zta_role = zta_role;
+                existingNode.resolvedPlane = resolveNodePlane(existingNode);
+            }
+            if (product_name && !existingNode.product_name) {
+                existingNode.product_name = product_name;
             }
             if (status && !existingNode.status) {
                 existingNode.status = status;

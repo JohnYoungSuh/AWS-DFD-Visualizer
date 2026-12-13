@@ -153,16 +153,16 @@ export const resolveZeroTrustPlane = (candidateStr) => {
         return ZERO_TRUST_PLANES.DATA;
     }
 
-    // 1. PEP belongs strictly to Control Plane
+    // 1. PEP / PDP_PEP belongs strictly to Control Plane
     if (/(pep|policy.*enforcement.*point)/i.test(str)) {
         return ZERO_TRUST_PLANES.CONTROL;
     }
     // 2. Policy: strictly PAP / PDP / Policy Engine / Policy Admin / Policy Control Plane / Governance scanners
-    if (/(policy.*control|policy.*admin|pap|policy.*engine|pdp|acas|trellix|hbss|forescout|cfengine|satellite|wsus|networker|ansible|splunk)/i.test(str)) {
+    if (/(policy.*control|policy.*admin|\bpap\b|pap_|policy.*engine|\bpdp\b|acas|trellix|hbss|forescout|cfengine|satellite|wsus|networker|ansible|splunk)/i.test(str)) {
         return ZERO_TRUST_PLANES.POLICY;
     }
-    // 3. Identity: Directory / IAM / Identity / Active Directory / Domain Controller / SSO / Auth
-    if (/(active.*directory|directory|domain.*controller|identity|iam|active_directory|okta|cognito|ping|keycloak|\bauth\b)/i.test(str)) {
+    // 3. Identity: Directory / IAM / Identity / Active Directory / Domain Controller / SSO / Auth / ICAM / IdP
+    if (/(active.*directory|directory|domain.*controller|identity|iam|active_directory|okta|cognito|ping|keycloak|icam|\bidp\b|\bauth\b)/i.test(str)) {
         return ZERO_TRUST_PLANES.IDENTITY;
     }
     // 4. Control: Control Plane, Access Gateways, Bastions, WAF, Gateways, Connection Brokers, RDP, SSH, Load Balancers, Proxies
@@ -170,8 +170,8 @@ export const resolveZeroTrustPlane = (candidateStr) => {
     if (/(control.*plane|access.*gateway|bastion|waf|pep|gateway|connection.*broker|rdp|ssh|load.*balancer|f5|alb|elb|apigateway|api.*gateway|proxy)/i.test(str)) {
         return ZERO_TRUST_PLANES.CONTROL;
     }
-    // 5. Data: Data Plane, Workloads, Databases, Storage, Compute
-    if (/(data.*plane|business.*workload|database|storage|workload|oracle|peoplesoft|tuxedo|weblogic|jboss|api_server|rds|s3|dynamo|ec2|application.*server|other.*system)/i.test(str)) {
+    // 5. Data: Data Plane, Workloads, Databases, Storage, Compute, PIP
+    if (/(data.*plane|business.*workload|database|storage|workload|oracle|peoplesoft|tuxedo|weblogic|jboss|api_server|rds|s3|dynamo|ec2|application.*server|other.*system|pip_data|\bpip\b)/i.test(str)) {
         return ZERO_TRUST_PLANES.DATA;
     }
     return null;
@@ -189,9 +189,10 @@ export const ensureString = (val) => {
 export const resolveNodePlane = (node) => {
     if (!node) return ZERO_TRUST_PLANES.DATA;
     
-    // Priority 1: Explicit SPL fields
+    // Priority 1: Explicit SPL fields (including TKU zta_role classification)
     const candidates = [
         node.plane,
+        node.zta_role,
         node.src_plane,
         node.dest_plane,
         node.zone_name,
@@ -204,12 +205,13 @@ export const resolveNodePlane = (node) => {
         if (matched) return matched;
     }
 
-    // Priority 2: Intelligent resource type / keyword classification
+    // Priority 2: Intelligent resource type / keyword / product classification
     const typeStr = ensureString(node.type || '');
+    const productStr = ensureString(node.product_name || '');
     const labelStr = ensureString(node.label || '');
     const idStr = ensureString(node.id || node.arn || '');
-    const iconStr = ensureString(node.icon || '');
-    const combined = `${typeStr} ${labelStr} ${idStr} ${iconStr}`;
+    const iconStr = ensureString(node.icon_key || node.icon || '');
+    const combined = `${typeStr} ${productStr} ${labelStr} ${idStr} ${iconStr}`;
 
     const matchedCombined = resolveZeroTrustPlane(combined);
     if (matchedCombined) return matchedCombined;
@@ -346,12 +348,14 @@ export const getIconPath = (node, adapter, globalAdapter, fallbackUrl) => {
         return null;
     };
 
-    // 1. Explicit icon_id, icon, or stencil column
-    const explicitIcon = (node.icon_id || node.icon || node.stencil || '').toUpperCase().trim();
+    // 1. Explicit icon_key (TKU), icon_id, icon, or stencil column
+    const explicitIcon = (node.icon_key || node.icon_id || node.icon || node.stencil || '').toUpperCase().trim();
     if (explicitIcon) {
         const pathFromToken = resolveActiveToken(explicitIcon) || resolveGlobalToken(explicitIcon);
         if (pathFromToken) return base + pathFromToken;
+        const explicitCompact = explicitIcon.replace(/[-_\s]/g, '');
         if (genericAdapter.stencils[explicitIcon]) return base + genericAdapter.stencils[explicitIcon];
+        if (genericAdapter.stencils[explicitCompact]) return base + genericAdapter.stencils[explicitCompact];
         const catFallback = resolveCategoryDefault(explicitIcon);
         if (catFallback) return base + catFallback;
     }
@@ -430,8 +434,10 @@ export const getIconPath = (node, adapter, globalAdapter, fallbackUrl) => {
         if (catPath) return base + catPath;
     }
 
-    if (explicitIcon && genericAdapter.stencils[explicitIcon]) {
-        return base + genericAdapter.stencils[explicitIcon];
+    if (explicitIcon) {
+        const explicitCompact = explicitIcon.replace(/[-_\s]/g, '');
+        if (genericAdapter.stencils[explicitIcon]) return base + genericAdapter.stencils[explicitIcon];
+        if (genericAdapter.stencils[explicitCompact]) return base + genericAdapter.stencils[explicitCompact];
     }
     for (const t of idAndLabelTokens) {
         if (genericAdapter.stencils[t]) {

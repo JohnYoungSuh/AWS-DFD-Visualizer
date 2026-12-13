@@ -127,6 +127,7 @@ No host agent, no chat agent, and no visualizer feature work until a named produ
 - [x] **Fixed Overlapping Edge Label Pills & Sub-Badges (LL-016)**: Implemented `resolveLinkLabelLayouts` AABB collision staggering in `edgeBundler.js`, Force-mode curved arc midpoints, SVG z-order layer separation (`<g className="link-labels">` after `<g className="nodes">`), stacked hover count/boundary badges in `LinkGroup.jsx`, and direct-child pill fill scoping in `HudOverlay.jsx`; verified via 23 unit tests, Cypress spec, and headless Chromium render.
 - [x] **Documented DoD RMF Noise Reduction (CAL, CSLA, PPSM & Inherited Services) + VPC Flow Summary-Index Baselines**: Added §1.4 to `default/data/ui/views/user_guide.xml` explaining why raw VPC Flow Logs must be pre-aggregated into a Splunk Summary Index (`Stage 1` scheduled `collect` + `Stage 2` summary lookup correlation) to handle traffic scale, retain 90–365+ day baselines for CAL/CSLA/PPSM, avoid 5,000-row circuit-breaker trips, and distinguish inherited enclave scanners (ACAS/Tenable) from unauthorized probes (e.g., C2C); synced `DART-Governance-Framework.md`.
 - [x] **Added `ip_host_inventory_lookup` (Shortname/FQDN, Program, Server Group & VPC)**: Added case-insensitive `[ip_host_inventory_lookup]` stanza in `default/transforms.conf`, dynamic template generation (`lookups/ip_host_inventory.csv` with RFC 5737 placeholders and `program` department/org/component scoping) in `Makefile` and `.github/workflows/splunk-ci.yml`, and §1.4–§1.5 copy-paste summary-baseline, enrichment & builder recipes in `user_guide.xml` + `DART-Governance-Framework.md`.
+- [x] **Enrolled Expanded Multi-Cloud GCP Stencil Catalog (v3.0.x) & TKU Core Field Ingest (v3.5.x) into Release v2.8.9**: Expanded `appserver/static/icons/gcp/` from 13 to 43 icons across AI, Analytics, Compute, Containers, Database, Identity, Management, Networking, Security, and Storage (`gcp.catalog.js` + `GCP_ALIASES`), added 6 vendor SVG stencils (`vendors/{oracle,f5,cisco,cisco-ise,hashicorp-vault,palo-alto}.svg`), and implemented `icon_key`, `zta_role`, and `product_name` ingestion/classification in `splunkDataParser.js`, `constants.js`, `NodeCard.jsx`, and `visualizer.d.ts` (verified via 25 unit tests + Cypress specs).
 
 ### ✅ Session: December 10, 2026 — Dependabot PR Drainage & Security Alert Remediation
 - [x] Resolved all 10 open Dependabot PRs (`@babel/*` 7.29.17, `webpack` 5.113.0, pinned CI action SHAs), purged unused `@splunk/webpack-configs` & `webpack-dev-server` (removing 226 transitive packages), and remediated all 4 open Dependabot security alerts (`cross-spawn`, `terser`, `http-proxy-middleware`, `websocket-driver`) to achieve **0 vulnerabilities** across full `npm audit`.
@@ -1040,8 +1041,8 @@ No host agent, no chat agent, and no visualizer feature work until a named produ
 
 *Objective: Establish multi-cloud DFD visualization as the core capability across AWS, Azure, and GCP. Complete GCP icon catalogs, integrate canvas-native legends, and align public display names while keeping `AWS-DFD-Visualizer` package ID frozen.*
 
-- [ ] **Complete GCP Architecture Stencil Catalog**
-    - *Action*: Ingest full official Google Cloud Platform SVG architecture icon pack under `appserver/static/icons/gcp/` across canonical categories, generating `gcp.catalog.js` and $O(1)$ category defaults.
+- [x] **Complete GCP Architecture Stencil Catalog** *(Completed: 2026-12-12 — Enrolled into Release v2.8.9)*
+    - *Action*: Expanded Google Cloud Platform SVG icon catalog under `appserver/static/icons/gcp/` to 43 icons across 10 service directories (AI, Analytics, Compute, Containers, Database, Identity, Management, Networking, Security, Storage), generating `gcp.catalog.js` (43 icons, 56 tokens, 13 category keys) and `GCP_ALIASES`.
 - [ ] **On-Premise to Cloud Data Path Stitching**
     - *Action*: Correlate cross-platform logs (VMware/Cisco NAT feeds joined with `sourcetype=aws:config`). Build queries linking Transit Gateway destinations with NAT endpoints inside on-premise subnets.
 - [ ] **Canvas-Native Auto-Legend Overlay**
@@ -1066,8 +1067,8 @@ No host agent, no chat agent, and no visualizer feature work until a named produ
            - **Cisco ISE:** Port `1812`/`1813` RADIUS + port `8443` → `Cisco ISE` (ZTA Role: `PAP_POLICY`)
         3. Create `dfd_identify` search macro in `default/macros.conf`.
         4. Include 3rd-party vendor SVGs under `appserver/static/icons/vendors/`: `oracle.svg`, `f5.svg`, `cisco.svg`, `hashicorp-vault.svg`, `cisco-ise.svg`.
-- [ ] **Visualizer Core Ingest of TKU Fields**
-    - *Action*: Update `AwsDfdVisualizer.jsx` to honor `icon_key`, `zta_role`, and `product_name` fields directly from incoming search results, rendering vendor icons and role badges.
+- [x] **Visualizer Core Ingest of TKU Fields** *(Completed: 2026-12-12 — Enrolled into Release v2.8.9)*
+    - *Action*: Updated `splunkDataParser.js`, `constants.js`, `NodeCard.jsx`, `generic.js`, and `visualizer.d.ts` to honor `icon_key`, `zta_role` (mapped cleanly across NIST 800-207 ZTA planes `PAP`/`PDP`/`PEP`/`PIP`/`ICAM`), and `product_name` directly from incoming search results, plus shipped 6 vendor SVG stencils under `appserver/static/icons/vendors/`.
 
 ---
 

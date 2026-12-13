@@ -361,6 +361,18 @@ function generateProviderCatalog(provider, exportPrefix) {
             }
         };
         pin('COMPUTE', '/compute/compute-engine.svg');
+        pin('CONTAINERS', '/containers/gke.svg');
+        pin('CONTAINER', '/containers/gke.svg');
+        pin('DATABASE', '/database/cloud-sql.svg');
+        pin('DATABASES', '/database/cloud-sql.svg');
+        pin('STORAGE', '/storage/cloud-storage.svg');
+        pin('NETWORKING', '/networking/vpc-network.svg');
+        pin('NETWORK', '/networking/vpc-network.svg');
+        pin('SECURITY', '/security/armor.svg');
+        pin('IDENTITY', '/identity/iam.svg');
+        pin('ANALYTICS', '/analytics/bigquery.svg');
+        pin('MANAGEMENT', '/management/cloud-logging.svg');
+        pin('AI', '/ai/vertex-ai.svg');
     }
 
     writeCatalog(

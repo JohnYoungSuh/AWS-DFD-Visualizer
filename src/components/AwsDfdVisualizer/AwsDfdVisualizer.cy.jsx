@@ -2188,4 +2188,47 @@ describe('TC-AUT-v2.8.3-B: Configurable Status Palettes', () => {
             expect(overlap).to.be.false;
         });
     });
+
+    it('renders TKU enrichment fields (icon_key, zta_role, product_name) and expanded GCP stencils', () => {
+        cy.intercept('GET', '*/static/app/AWS-DFD-Visualizer/icons/**', {
+            statusCode: 200,
+            body: '<svg></svg>',
+            headers: { 'Content-Type': 'image/svg+xml' }
+        }).as('allIconsMock');
+
+        const tkuGcpData = {
+            fields: [
+                { name: 'from' }, { name: 'to' }, { name: 'type' }, { name: 'node_label' },
+                { name: 'edge_label' }, { name: 'icon_key' }, { name: 'zta_role' }, { name: 'product_name' }
+            ],
+            rows: [
+                ['vault-01', 'gke-01', 'Resource', 'Secret Store', 'TCP/8200', 'hashicorp-vault', 'PAP_CREDENTIAL', 'HashiCorp Vault'],
+                ['gke-01', 'bq-01', 'GCP::Containers::GKE', 'K8s Cluster', 'gRPC/443', 'gke', 'PEP_GATEWAY', 'Google Kubernetes Engine'],
+                ['bq-01', null, 'GCP::Analytics::BigQuery', 'Analytics Warehouse', null, null, 'PIP_DATA', 'BigQuery']
+            ]
+        };
+
+        mount(
+            <div style={{ width: 1200, height: 800 }}>
+                <AwsDfdVisualizer
+                    data={tkuGcpData}
+                    config={{ layoutMode: 'zero-trust' }}
+                    width={1200}
+                    height={800}
+                    isDarkTheme={true}
+                />
+            </div>
+        );
+
+        cy.wait(500);
+        cy.get('g.node-card').should('have.length', 3);
+        cy.get('g.node-card').contains('HashiCorp Vault · PAP_CREDENTIAL').should('exist');
+        cy.get('g.node-card').contains('Google Kubernetes Engine · PEP_GATEWAY').should('exist');
+        cy.get('g.node-card image').then(($imgs) => {
+            const hrefs = [...$imgs].map(img => img.getAttribute('href') || '');
+            expect(hrefs.some(h => h.includes('vendors/hashicorp-vault.svg'))).to.be.true;
+            expect(hrefs.some(h => h.includes('gcp/containers/gke.svg'))).to.be.true;
+            expect(hrefs.some(h => h.includes('gcp/analytics/bigquery.svg'))).to.be.true;
+        });
+    });
 });

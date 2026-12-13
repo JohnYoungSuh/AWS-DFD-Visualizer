@@ -43,7 +43,8 @@ export const NodeCard = ({
         return globalAdapter;
     }, [node, globalAdapter]);
 
-    const typeLabel = (node.type || `${nodeAdapter.typePrefix}Resource`).replace(nodeAdapter.typePrefix, '');
+    const rawTypeLabel = node.product_name || (node.type || `${nodeAdapter.typePrefix}Resource`).replace(nodeAdapter.typePrefix, '');
+    const typeLabel = node.zta_role ? `${rawTypeLabel} · ${node.zta_role}` : rawTypeLabel;
     const fallbackUrl = sanitizeFallbackUrl(config?.missingImageURL);
     const iconPath = getIconPath(node, nodeAdapter, globalAdapter, fallbackUrl);
     const wrapText = String(config?.wrapNodeText || 'true') === 'true';
