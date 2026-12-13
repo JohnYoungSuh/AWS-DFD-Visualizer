@@ -17,7 +17,7 @@ Splunk topology visualization is partitioned across two specialized applications
 
 Separating data normalization from presentation keeps the visualization engine decoupled from underlying log collection schemas.
 
-The User Guide (§1.3) defines the data contract. Authorized flows (`allowed`) and proposed changes (`planned`) reside in customer-owned lookups, or arrive joined via `reconciliation-rows.csv`. The canvas renders hop `status` (`OK` solid green, `violation` dashed red, `planned` dashed amber). The visualizer does not ship a default allow list, does not query Kubernetes API servers, and does not enforce firewall policy. Policy decisions remain within external policy services (e.g., GPIS).
+The User Guide (§1.3 & §1.4) defines the data contract and DoD RMF noise-reduction patterns. Authorized flows (`allowed`), **CAL** (Category Assurance List), **CSLA** (Component Local Services Assessment), **PPSM** (Ports, Protocols, and Services Management), inherited enclave services (e.g., ACAS/Tenable), and proposed changes (`planned`) reside in customer-owned lookups, or arrive joined via `reconciliation-rows.csv`. The canvas renders hop `status` (`OK` solid green, `violation` dashed red, `planned` / `NonCompliant` dashed amber) with aggregated flow counts and boundary badges. The visualizer does not ship a default allow list, does not query Kubernetes API servers, and does not enforce firewall policy. Policy decisions remain within external policy services (e.g., GPIS).
 
 ---
 

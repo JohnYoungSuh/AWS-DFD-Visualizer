@@ -37,9 +37,10 @@ The **DART Framework** (**D**eclare, **A**uthorize, **R**eview, **T**rack) defin
 > **Gain formal sign-off and approval for required traffic profiles.**
 
 * **Responsibility**: Authorizing Official (AO), ISSM, or policy evaluation services (GPIS).
-* **Artifacts**: DoD PPSM Category Assurance List (CAL), customer-owned authorization lookup (`ppsm_registry.csv`), or GPIS join table (`reconciliation-rows.csv`).
+* **Artifacts**: DoD PPSM Category Assurance List (CAL), Component Local Services Assessment (CSLA), customer-owned authorization lookup (`<your_ppsm_registry>`), inherited enclave services lookup (`<your_inherited_services_lookup>`), or GPIS join table (`reconciliation-rows.csv`).
 * **Actions**:
-  - Match declared flows against organizational PPSM baselines (DoDI 8551.01).
+  - Match declared flows against organizational **PPSM** baselines (DoDI 8551.01), the DoD **CAL** (authoritative assessed port/protocol catalog), and **CSLA** (for services scoped strictly inside local AO enclave boundaries).
+  - Recognize **Inherited Services** (e.g., **ACAS / Tenable** vulnerability scanners authorized at the enclave/CCP level without per-workload PPSM entries) so they render cleanly or filter out as authorized noise, while highlighting unexpected probes (e.g., unauthorized Comply-to-Connect / C2C scans on the same ports) as `violation` or `NonCompliant` with exact flow counts for A&A review.
   - Verify cryptographic controls (banning unencrypted plain-text protocols).
   - Add approved routes into the active authorization baseline.
 * **Splunk Visualizer State**: `status="OK"` (renders as a solid green capsule, solid link, and green security group compliance ring).
@@ -84,7 +85,18 @@ The visualizer consumes normalized rows matching the DART state lifecycle:
 
 ---
 
-## 3. Compliance Mappings
+## 3. RMF Noise Reduction: CAL, CSLA, PPSM & Inherited Controls
+
+To avoid alert fatigue during Assessment & Authorization (A&A) reviews, customer SPL searches correlate live telemetry (`flow_count`, ports, protocols) against four distinct authorization sources (see **User Guide §1.4** for copy-paste SPL recipes):
+
+1. **PPSM (Ports, Protocols, and Services Management)**: Formally approved boundary-crossing flows (`status="OK"`).
+2. **CAL (Category Assurance List)**: Pre-assessed DoD catalog of ports/protocols and boundary protections; unassessed or restricted ports are flagged `status="NonCompliant"` / `status="violation"`.
+3. **CSLA (Component Local Services Assessment)**: Locally contained services operating strictly within the local AO boundary (`status="OK"`, `boundaries="CSLA-Local"`).
+4. **Inherited Services (e.g., ACAS / Tenable)**: Enclave-level security infrastructure permitted without individual workload PPSM entries (`status="OK"`, `boundaries="Inherited:ACAS"`). If an unauthorized device (such as an unapproved Comply-to-Connect / C2C sweep) exhibits the same port behavior without an inherited/CSLA/PPSM record, the canvas isolates that edge in red/amber with its exact `flow_count` so A&A reviewers can investigate why the traffic is permitted.
+
+---
+
+## 4. Compliance Mappings
 
 * **DoDI 8551.01 (PPSM Enforcement)**: Operationalizes the mandatory documentation, accreditation, and monitoring of all enclave communication paths.
 * **NIST 800-53 Rev. 5**:

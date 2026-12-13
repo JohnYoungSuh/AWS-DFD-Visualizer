@@ -411,6 +411,86 @@
   </row>
 
   <row>
+    <panel title="1.4. DoD RMF Noise Reduction: CAL, CSLA, PPSM &amp; Inherited Services">
+      <html>
+        <div style="font-size: 14px; color: #dcdcdc; line-height: 1.6;">
+          <p>In <strong>DoD Risk Management Framework (RMF / DoDI 8510.01)</strong> and <strong>Ports, Protocols, and Services Management (PPSM / DoDI 8551.01)</strong> assessments, raw network flow telemetry contains thousands of benign administrative and infrastructure connections. Correlating live flow logs with customer-owned <strong>CAL</strong>, <strong>CSLA</strong>, <strong>PPSM</strong>, and <strong>Inherited Control</strong> lookups turns the diagram into an exception-focused A&amp;A audit surface rather than a noisy packet map.</p>
+
+          <table class="table table-bordered table-striped" style="color: #dcdcdc; width: 100%; border-collapse: collapse; border: 1px solid #444; margin-top: 10px; margin-bottom: 16px;">
+            <thead>
+              <tr style="background-color: #2c3e50; border-bottom: 2px solid #FF9900;">
+                <th style="padding: 10px; border: 1px solid #444;">RMF Artifact / Concept</th>
+                <th style="padding: 10px; border: 1px solid #444;">Role in Accreditation (DoDI 8551.01 / 8510.01)</th>
+                <th style="padding: 10px; border: 1px solid #444;">How It Informs the Visualizer</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td style="padding: 10px; border: 1px solid #444;"><strong>PPSM</strong><br/><em>Ports, Protocols, and Services Management</em></td>
+                <td style="padding: 10px; border: 1px solid #444;">Customer-owned registry of formally approved boundary-crossing ports, protocols, and data services.</td>
+                <td style="padding: 10px; border: 1px solid #444;">Flows matching an active customer PPSM entry render as <code>status="OK"</code> (solid green) with flow counts and <code>boundaries="PPSM-Approved"</code>.</td>
+              </tr>
+              <tr style="background-color: #252a30;">
+                <td style="padding: 10px; border: 1px solid #444;"><strong>CAL</strong><br/><em>Category Assurance List</em></td>
+                <td style="padding: 10px; border: 1px solid #444;">Authoritative DoD catalog of pre-assessed ports, protocols, and services with boundary vulnerability ratings and protection mandates.</td>
+                <td style="padding: 10px; border: 1px solid #444;">Observed ports absent from or restricted by the CAL are flagged as <code>status="NonCompliant"</code> or <code>status="violation"</code> (amber/red) for A&amp;A review.</td>
+              </tr>
+              <tr>
+                <td style="padding: 10px; border: 1px solid #444;"><strong>CSLA</strong><br/><em>Component Local Services Assessment</em></td>
+                <td style="padding: 10px; border: 1px solid #444;">Assessment template justifying services scoped strictly within the local Authorizing Official (AO) enclave without traversing external enterprise boundaries.</td>
+                <td style="padding: 10px; border: 1px solid #444;">Locally contained flows documented in your CSLA lookup resolve to <code>status="OK"</code> with <code>boundaries="CSLA-Local"</code>, suppressing false boundary-violation noise.</td>
+              </tr>
+              <tr style="background-color: #252a30;">
+                <td style="padding: 10px; border: 1px solid #444;"><strong>Inherited Services</strong><br/><em>e.g., ACAS / Tenable</em></td>
+                <td style="padding: 10px; border: 1px solid #444;">Enclave security/infrastructure tools authorized via Common Control Provider inheritance or AO policy without requiring per-workload PPSM registration.</td>
+                <td style="padding: 10px; border: 1px solid #444;">Authorized enclave scanners (e.g., ACAS / Tenable) match <code>&lt;your_inherited_services_lookup&gt;</code> as <code>OK</code> (<code>boundaries="Inherited-ACAS"</code>), while non-exempt hosts (e.g., an unapproved Comply-to-Connect / C2C scan) render as <code>violation</code> with exact flow counts.</td>
+              </tr>
+            </tbody>
+          </table>
+
+          <h3 style="color: #FF9900; margin-top: 15px;">Noise-Reduction Audit Pattern (ACAS Inherited vs. Unexpected Comply-to-Connect / Unregistered Scan)</h3>
+          <p>Use this SPL pattern to aggregate flows by port with <strong>flow counts</strong>, separate <strong>Approved/Inherited/CSLA</strong> traffic from <strong>Unapproved</strong> traffic, and surface auditable exceptions for the A&amp;A team. Note: keep all lookups customer-owned; this app never ships a populated allow list.</p>
+          <pre style="background-color: #1a222a; color: #5cb85c; padding: 12px; border-radius: 4px; border: 1px solid #333; overflow-x: auto; font-family: monospace; font-size: 12px; line-height: 1.4;"><![CDATA[index=<your_flow_index> sourcetype=<your_flow_sourcetype>
+| stats count as flow_count by src_ip dest_ip protocol dest_port vpc_id
+| eval from=src_ip, to=dest_ip
+| lookup <your_asset_inventory> ip as from OUTPUT service_role as src_role
+| lookup <your_ppsm_registry> src_ip dest_ip protocol dest_port OUTPUT ppsm_id
+| lookup <your_cal_lookup> protocol dest_port OUTPUT cal_status
+| lookup <your_csla_lookup> src_ip dest_ip protocol dest_port OUTPUT csla_id
+| lookup <your_inherited_services_lookup> src_ip protocol dest_port OUTPUT inherited_service
+| eval is_authorized=case(
+    isnotnull(ppsm_id) AND cal_status="Approved", 1,
+    isnotnull(csla_id), 1,
+    isnotnull(inherited_service), 1,
+    true(), 0
+  )
+| eval boundaries=case(
+    isnotnull(inherited_service), "Inherited:" . inherited_service,
+    isnotnull(csla_id), "CSLA-Local",
+    isnotnull(ppsm_id), "PPSM:" . ppsm_id,
+    true(), "No-PPSM-CAL-CSLA"
+  )
+| eval status=case(
+    is_authorized=1, "OK",
+    isnull(cal_status) OR cal_status!="Approved", "NonCompliant",
+    true(), "violation"
+  )
+| eval node_label=coalesce(src_role, from)
+| eval edge_label=coalesce(protocol, "tcp") . "/" . coalesce(dest_port, "any") . " (" . flow_count . " flows)"
+| eval group=coalesce(vpc_id, "Local_Enclave")
+| eval plane=case(isnotnull(inherited_service), "Control_Plane", true(), "Data_Plane")
+| comment "Optional noise reduction: uncomment next line to render only non-compliant/unaudited exceptions"
+| comment "search status!=\"OK\""
+| table from to node_label edge_label boundaries group vpc_id plane status]]></pre>
+          <p style="margin-top: 8px; font-size: 13px; color: #a9b1ba;">
+            <strong>A&amp;A Audit Walkthrough:</strong> Authorized enclave scanners like <strong>ACAS / Tenable</strong> match <code>&lt;your_inherited_services_lookup&gt;</code> (<code>status="OK"</code>, badge <code>Inherited:ACAS</code>) and do not raise false alarms for lacking a workload PPSM ID. If another endpoint (such as an unauthorized <strong>Comply-to-Connect</strong> probe or misconfigured host) sweeps the same ports without an inherited, CSLA, or PPSM/CAL record, its link renders in pulsing red/amber with its exact port and <code>flow_count</code> — prompting the A&amp;A team to ask why that path is permitted.
+          </p>
+        </div>
+      </html>
+    </panel>
+  </row>
+
+  <row>
     <panel title="2. NIST 800-207 Zero-Trust Architecture (ZTA) Copy-Paste SPL Scenarios">
       <html>
         <div style="font-size: 14px; color: #dcdcdc; line-height: 1.6;">
