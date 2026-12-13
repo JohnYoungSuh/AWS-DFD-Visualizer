@@ -35,7 +35,7 @@ export class VisualizerErrorBoundary extends React.Component {
     handleCopyDiagnostic = () => {
         const payload = {
             app: 'AWS-DFD-Visualizer',
-            version: '2.9.0',
+            version: '2.8.9',
             timestamp: new Date().toISOString(),
             error: this.state.error ? {
                 message: this.state.error.message,

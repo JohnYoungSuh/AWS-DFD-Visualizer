@@ -1,3 +1,24 @@
+# Release Notes: AWS-DFD-Visualizer v2.8.9
+
+**Release Date:** December 12, 2026  
+**Framework:** Splunk Unified Dashboard Framework (Dashboard Studio) & Classic SimpleXML  
+**Target Environment:** DoD Impact Level 5 (IL5) / NIST 800-53 / Zero-Trust Architecture  
+**License:** MIT (Copyright (c) 2026 suhlabs)
+
+---
+
+## Overview
+
+Version 2.8.9 is a comprehensive security patching, supply-chain hardening, and internal architecture quality release building directly on v2.8.8 (while strictly preserving external Splunk contracts under the Standing Adoption Boundary):
+- **Dependabot Drainage & Full Vulnerability Remediation (LL-013)**: Resolved all 18 Dependabot pull requests across November and December 2026, updated `d3` (`7.9.2`), `@babel/*` (`7.29.17`), `webpack` (`5.113.0`), `cypress` (`15.21.2`), and pinned CI actions (`trufflehog` `3.100.1`, `codeql-action` `4.39.5`, `sbom-action` `0.24.4`, `setup-node` `7.2.0`, `appinspect-cli-action` `2.18.1`) to immutable 40-character commit SHAs. Remediated all dev and runtime advisories (`cross-spawn`, `terser`, `http-proxy-middleware`, `websocket-driver`, `ws`) to achieve **0 vulnerabilities** across both `npm audit --omit=dev` and full `npm audit`.
+- **Phantom Dependency Elimination & Supply-Chain Hardening**: Purged unused legacy dependencies (`@splunk/react-ui`, `@splunk/themes`, `@splunk/webpack-configs`, `webpack-dev-server`), removing 364 redundant packages from `node_modules` and `package-lock.json`. Applied exact semver pinning and provenance metadata in `package.json`.
+- **Modular Architecture Decomposition & Boundary Isolation (LL-014 / LL-015)**: Deconstructed the monolithic visualizer component into domain-isolated `parsers/`, `hooks/`, `subcomponents/`, and `constants.js` with formal TypeScript typing (`src/types/visualizer.d.ts`). Isolated network `boundary` tags exclusively to edge metadata so 3-plane Zero-Trust coordinates remain deterministic.
+- **Defensive Blast-Radius Error Boundary & Status Support**: Added `<VisualizerErrorBoundary>` with an in-canvas diagnostic HUD ("Retry Render" and "Copy Diagnostic JSON") and `NonCompliant` / `non-compliant` status highlighting.
+- **Sub-Second Native Unit Testing & CodeQL Quality**: Added 20 headless Node.js 22 native unit tests (`npm test`, ~80ms), resolved CodeQL unused-import alert #26 (`NodeCard.jsx`), calibrated the single-AMD Webpack budget ceiling (`550 KiB`), and synchronized CI packaging to `v2.8.9`.
+- **DoD OPSEC & CUI Audit Hygiene**: Replaced non-production mock IPs (`45.33.32.1` → RFC 5737 `198.51.100.25`), generalized local developer container naming (`splunk-dev`), clarified Splunk MLTK references, and documented all false-positive triages in `SECURITY.md`.
+
+---
+
 # Release Notes: AWS-DFD-Visualizer v2.8.8
 
 **Release Date:** October 30, 2026  

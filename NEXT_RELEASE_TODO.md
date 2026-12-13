@@ -17,9 +17,9 @@ No host agent, no chat agent, and no visualizer feature work until a named produ
 
 ---
 
-## 🏛️ Release v2.9.0 (Architecture Quality Hardening & A+ Certification)
+## 🏛️ Release v2.8.9 (Security Patches, Dependabot Drainage & Architecture Quality Hardening)
 
-> **Objective:** Attain reference-grade A+ (99/100) architectural standard through zero-feature modular refactoring, sub-second test ergonomics, fault-tolerant blast radius containment, and formal typing contracts.  
+> **Objective:** Consolidate all post-v2.8.8 security patches, supply-chain hardening, OPSEC audit hygiene, and internal A+ modular refactoring for the **v2.8.9** Splunkbase patch release (replacing the skipped internal v2.9.0 bump).
 > **Adoption Boundary Compliance:** 100% compliant with the October 17, 2026 Adoption Boundary. Zero new host collectors, zero chat widgets, and zero unsolicited visualizer feature churn. Pure internal code quality, maintainability, and testing ergonomics.
 
 ### Step 1 · Component Decomposition (`AwsDfdVisualizer.jsx`) *(Priority: 🔴 Critical Architectural Refactor)*
@@ -95,7 +95,7 @@ No host agent, no chat agent, and no visualizer feature work until a named produ
 
 ---
 
-## 🏛️ Release v2.9.1 (Brand Repositioning & Splunkbase Discoverability Overhaul)
+## 🏛️ Release v2.9.0 (Brand Repositioning & Splunkbase Discoverability Overhaul)
 
 > **Objective:** Transition user-facing product identity from single-vendor `AWS-DFD-Visualizer` to **CloudFlow Architecture Visualizer** across UI labels, manifests, and Splunkbase listing to reverse download stagnation while maintaining 100% backward-compatible App ID.  
 > **Adoption Boundary Compliance:** 100% compliant. Zero visualizer feature churn, zero host collectors. Pure product identity, discoverability, and metadata alignment.
@@ -107,7 +107,7 @@ No host agent, no chat agent, and no visualizer feature work until a named produ
     - Update `default/visualizations.conf`: `label = CloudFlow Architecture & Topology` and update description to highlight Multi-Cloud (AWS, Azure, GCP), Zero Trust Architecture, and Draw.io export.
     - Update `default/app.conf`: `[ui] label = CloudFlow Architecture Visualizer` and update `[launcher]` description.
     - Update `splunk-app-manifest.json`: `info.title = CloudFlow Architecture Visualizer` and add relevant categorization tags.
-    - Update UI HUD (`subcomponents/HudOverlay.jsx`): Display brand banner `CloudFlow v2.9.1`.
+    - Update UI HUD (`subcomponents/HudOverlay.jsx`): Display brand banner `CloudFlow v2.9.0`.
     - **CRITICAL**: Maintain underlying App ID `AWS-DFD-Visualizer` and RequireJS pathing `app/AWS-DFD-Visualizer/...` to prevent breaking existing user dashboards.
   - *Acceptance*: Visualizer picker displays "CloudFlow Architecture & Topology"; existing dashboards load seamlessly without migration.
 
@@ -121,6 +121,9 @@ No host agent, no chat agent, and no visualizer feature work until a named produ
 ---
 
 ## 📍 Session Log
+
+### ✅ Session: December 12, 2026 — Release v2.8.9 Alignment, CodeQL Cleanup & Webpack Budget Calibration
+- [x] **Resolved CodeQL Quality Alert #26 & CI Warnings**: Removed unused `getAppStaticUrl` import from `NodeCard.jsx`, increased single-AMD `webpack.config.js` performance budget from `500 KiB` (`512000`) to `550 KiB` (`563200`) to eliminate build warnings (`visualization.js` at `~514 KiB`), and aligned release version from unreleased `2.9.0` to `2.8.9` (matching Splunkbase `2.8.8` patch progression) across `package.json`, `package-lock.json`, `splunk-app-manifest.json`, `Makefile`, `default/app.conf`, `AwsDfdVisualizer.jsx`, `HudOverlay.jsx`, `VisualizerErrorBoundary.jsx`, `drawioExporter.js`, `.github/workflows/splunk-ci.yml`, `RELEASE_NOTES.md`, and `README.MD`.
 
 ### ✅ Session: December 10, 2026 — Dependabot PR Drainage & Security Alert Remediation
 - [x] Resolved all 10 open Dependabot PRs (`@babel/*` 7.29.17, `webpack` 5.113.0, pinned CI action SHAs), purged unused `@splunk/webpack-configs` & `webpack-dev-server` (removing 226 transitive packages), and remediated all 4 open Dependabot security alerts (`cross-spawn`, `terser`, `http-proxy-middleware`, `websocket-driver`) to achieve **0 vulnerabilities** across full `npm audit`.

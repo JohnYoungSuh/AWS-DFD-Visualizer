@@ -9,7 +9,7 @@ import React from 'react';
 import CsvConsole from './CsvConsole';
 
 export const HudOverlay = ({
-    version = '2.9.0',
+    version = '2.8.9',
     nodes = [],
     links = [],
     width,

@@ -9,7 +9,6 @@
 import React, { useState, useMemo } from 'react';
 import { CSP_REGISTRY } from '../stencils';
 import { 
-    getAppStaticUrl, 
     getNodeCardDimensions, 
     getIconPath, 
     buildStatusHighlight,

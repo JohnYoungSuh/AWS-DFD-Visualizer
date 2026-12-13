@@ -17,8 +17,8 @@ Technical reference and design documentation for the `AWS-DFD-Visualizer` Splunk
 * **The deterministic alternative**: $O(N)$ parent-child hierarchy extraction, 3-plane ZTA constraints, AABB rectangular collision math (`rectCollide`), and logarithmic edge bundling.
 
 ### 3. [Lessons Learned & Architecture Roadmap](Lessons-Learned-and-Roadmap)
-* **Institutional memory (LL-001 – LL-013)**: React/D3 boundaries, ARN escaping, CodeQL emoji regex fixes, fail-closed DoD IL5 cryptography, and zero-linger pre-release dependency gates.
-* **Standing Adoption Boundary & Roadmap**: v2.9.0 Architecture Quality Hardening (A+ Certification), followed by gated epics (TKU vendor expansion, Metanodes, Terraform HCL export).
+* **Institutional memory (LL-001 – LL-015)**: React/D3 boundaries, ARN escaping, CodeQL emoji regex fixes, fail-closed DoD IL5 cryptography, zero-linger pre-release dependency gates, and modular sub-second test architecture.
+* **Standing Adoption Boundary & Roadmap**: v2.8.9 Security Hardening & Architecture Quality Release, followed by v2.9.0 brand transition and gated epics (TKU vendor expansion, Metanodes, Terraform HCL export).
 
 ---
 
@@ -26,7 +26,7 @@ Technical reference and design documentation for the `AWS-DFD-Visualizer` Splunk
 
 ```
 ┌────────────────────────────────┐            ┌────────────────────────────────┐
-│    AWS-DFD-Companion (v1.1.6)  │            │  AWS-DFD-Visualizer (v2.8.8)   │
+│    AWS-DFD-Companion (v1.1.6)  │            │  AWS-DFD-Visualizer (v2.8.9)   │
 │       Data & ETL Engine        │ ─────────> │      Presentation Canvas       │
 │  Ingests Config & Flow Logs    │  SPL Rows  │  Deterministic React/D3 Canvas │
 │  Outputs normalized DFD table  │ (from, to) │  Zero-Trust Plane Enclosures   │

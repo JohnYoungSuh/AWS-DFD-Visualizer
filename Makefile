@@ -1,5 +1,5 @@
 APP_NAME = AWS-DFD-Visualizer
-VERSION  = 2.9.0
+VERSION  = 2.8.9
 SPL_FILE = $(APP_NAME)-$(VERSION).spl
 CONTAINER = splunk-dev
 

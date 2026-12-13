@@ -299,7 +299,7 @@ export const AwsDfdVisualizer = ({ data, config = {}, width, height, isDarkTheme
     return (
         <div style={{ width: '100%', height: '100%', minHeight: '400px', overflow: 'hidden', background: 'transparent', position: 'relative' }}>
             <HudOverlay
-                version="2.9.0"
+                version="2.8.9"
                 nodes={nodes}
                 links={links}
                 width={width}

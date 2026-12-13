@@ -35,7 +35,7 @@ Engineering reference documenting resolved architectural constraints (**LL-001 t
 
 ### 2.2. Architecture Epics
 
-#### 🏛️ Release v2.9.0: Architecture Quality Hardening & A+ Certification *(Completed: 21 Nov 2026)*
+#### 🏛️ Release v2.8.9: Security Patches & Architecture Quality Hardening *(Completed: 12 Dec 2026)*
 * **Goal**: Attain reference-grade A+ (99/100) architectural standard without introducing feature churn or violating the Adoption Boundary.
 * **Deliverables**:
   - **Component Decomposition**: Deconstructed `AwsDfdVisualizer.jsx` into domain hooks (`useD3Simulation`, `useZtaLayout`), pure parsers (`hierarchyParser`, `edgeBundler`, `drawioExporter`, `svgExporter`), and modular subcomponents (`NodeCard`, `LinkGroup`, `ZoneContainer`, `HudOverlay`, `CsvConsole`, `VisualizerErrorBoundary`). Orchestrator reduced by ~90% to 395 lines.
