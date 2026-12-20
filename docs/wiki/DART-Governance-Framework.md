@@ -94,6 +94,16 @@ To avoid alert fatigue and search-head exhaustion during Assessment & Authorizat
 3. **CSLA (Component Local Services Assessment)**: Locally contained services operating strictly within the local AO boundary (`status="OK"`, `boundaries="CSLA-Local"`).
 4. **Inherited Services (e.g., ACAS / Tenable)**: Enclave-level security infrastructure permitted without individual workload PPSM entries (`status="OK"`, `boundaries="Inherited:ACAS"`). If an unauthorized device (such as an unapproved Comply-to-Connect / C2C sweep) exhibits the same port behavior without an inherited/CSLA/PPSM record, the canvas isolates that edge in red/amber with its exact `flow_count` so A&A reviewers can investigate why the traffic is permitted.
 
+### AI-Assisted True-Positive Triage, Top-Traffic PPSM Review & Enclave Scanner Containment
+
+Per the **October 17, 2026 Standing Adoption Boundary**, no AI/chat agent runs inside the `AWS-DFD-Visualizer` UI. Instead, an **external AI A&A Review Bot** (housed in your **GPIS / Governance automation layer**) consumes pre-summarized flow baselines and produces focused visual audit diagrams for human Authorizing Officials (AOs):
+
+1. **Enclave-Boundary Scoped Security Scanners**: `<your_inherited_services_lookup>` binds authorized scanners (e.g., ACAS / Tenable) strictly to their designated `program` and `vpc_id` enclave boundary. Scans staying inside that enclave match `status="OK"` (silencing benign scan noise); scans crossing into another `program` or unauthorized `vpc_id` fail containment and escalate as `status="violation"` (`Cross-Enclave-Scanner`).
+2. **Dual Top-Traffic Audit Queues**:
+   - **Queue A — Highest-Flow Non-PPSM / Non-CAL Ports**: Ranks unregistered flows (`isnull(ppsm_id) AND isnull(csla_id) AND isnull(inherited_service)`) by descending `flow_count` and `total_bytes`.
+   - **Queue B — Highest-Flow Approved PPSM Sanity Review**: Ranks `isnotnull(ppsm_id)` traffic by descending `flow_count` and `total_bytes` so the AI A&A bot audits whether the highest-volume *registered* PPSM ports still obey least privilege (e.g., flagging anomalous byte spikes, unapproved cross-`program` egress, or weak `CAL` ciphers).
+3. **Human-in-the-Loop Inspection SPL**: Rather than flooding analysts with raw tables or false positives, the external AI A&A bot suppresses verified benign traffic and **writes targeted Splunk SPL** (rendered by `CloudFlow` / `AWS-DFD-Visualizer`) that isolates only **True Positives**, annotating `boundaries` and `edge_label` with *why* each path requires human visual inspection across Zero-Trust planes (`see User Guide §1.4`).
+
 ---
 
 ## 4. Compliance Mappings
