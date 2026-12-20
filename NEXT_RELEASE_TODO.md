@@ -87,11 +87,13 @@ No host agent, no chat agent, and no visualizer feature work until a named produ
   - *Acceptance*: Zero editor/lint type warnings across all parser and layout hooks.
 
 > [!NOTE]
-> **Two-App Boundary Partitioning (AWS-DFD-Companion v1.2.0 Scope)**:
-> In accordance with the October 17, 2026 Standing Adoption Boundary ("Companion produces the table; Visualizer draws the diagram"), the following data engineering tasks belong exclusively to Companion and customer search configurations:
-> - **Two-Lookup Contract**: Visualizer documents the schema contract in User Guide §1.3; Companion ships the scheduled saved search producing the clean DFD visualization lookup (`reconciliation-rows.csv` or `dfd_visualization.csv`).
-> - **Policy & PPSM Reconciliation**: Companion performs search-time joins against customer-owned authorization registries (`ppsm_registry.csv`), outputting `status="NonCompliant"` for unmatched flows.
-> - **Dashboard Gate**: Companion caps executive summary lookups to 50 rows in SPL (`| head 50`); Visualizer maintains its general-purpose 5,000-row DoS circuit breaker.
+> **Ecosystem Boundary Partitioning (`AWS-DFD-Companion`, `Orch`, `GPIS`, `Purple Team`, & `CloudFlow`)**:
+> In accordance with the October 17, 2026 Standing Adoption Boundary ("Companion produces the table; Visualizer draws the diagram"):
+> - **`AWS-DFD-Companion` (Splunk ETL / Summary Index)**: Ships scheduled saved searches producing summarized VPC Flow baselines (`dfd:vpcflow:summary`), host/program enrichment (`ip_host_inventory_lookup`), enclave scanner containment checks (`allowed_vpc_id` / `allowed_program`), and ranked **Queue-A** (Non-PPSM / Cross-Enclave Breach) and **Queue-B** (High-Traffic On-PPSM) tables (`status="NonCompliant"` / `"violation"`), capped before rendering (Visualizer enforces the 5,000-row DoS circuit breaker).
+> - **`Orch` (External Workflow Orchestrator & Review Queue — Build Target)**: Dispatches the AI A&A Review Bot to suppress false positives, generates targeted human-inspection SPL explaining *why* a True Positive requires visual inspection, and owns the stateful **`Inspect → Document → Escalate`** review queue (`aa_finding_review_queue`).
+> - **`GPIS` (Governance Policy Decision Point)**: Remains strictly the **Agent Action Allow/Deny PDP** in the governance repo — consulted by `Orch` before any agent executes tool calls or modifies lookups/tickets. Never load PPSM baselines into GPIS or turn GPIS into a flow/cluster auditor.
+> - **`Purple Team`**: Runs controlled Red/Blue detection drills (rogue scans, cross-enclave probes, high-volume egress) to verify Companion → AI A&A Bot → Orch Queue → GPIS → CloudFlow catches true threats.
+> - **`CloudFlow` / `AWS-DFD-Visualizer` (This Repo — React 18 + D3 v7)**: Pure presentation canvas rendering summarized tables, AI Inspection SPL, and `Orch` queue states (`statusPalette`, `boundaries`, `link_drilldown`) with zero embedded AI/chat agents.
 
 ---
 
@@ -118,6 +120,10 @@ No host agent, no chat agent, and no visualizer feature work until a named produ
 ---
 
 ## 📍 Session Log
+
+### ✅ Session: December 20, 2026 — Dependabot/SAST Resolution & `Orch` A&A Queue Architecture Plan
+- [x] **Resolved Dependabot PRs & Dev Advisory**: Squash-merged `#61` (`github/codeql-action/analyze` 4.39.6) and `#62` (`github/codeql-action/init` 4.39.6), patched transitive `semver` (`6.3.1 → 6.3.2`, `GHSA-rfgr-cjwv-66j6`), and verified `0` open Dependabot/CodeQL alerts, `0` `npm audit` vulnerabilities, and green CI (`8c10cefc`).
+- [x] **Formalized `Orch` vs. `GPIS` vs. `Purple Team` vs. `CloudFlow` Plan**: Documented the closed-loop **AI A&A Review, Documentation & Escalation Queue** (`Inspect → Document → Escalate`) inside **Orch** (external repo), restored strict **GPIS** allow/deny-only attribution across `Home.md`, `DART-Governance-Framework.md`, `user_guide.xml`, and added the **Orch** build plan to `NEXT_RELEASE_TODO.md`.
 
 ### ✅ Session: December 12, 2026 — Release v2.8.9 Alignment, CodeQL Cleanup, Label Anti-Overlap & Webpack Budget Calibration
 - [x] **Resolved CodeQL Quality Alert #26 & CI Warnings**: Removed unused `getAppStaticUrl` import from `NodeCard.jsx`, increased single-AMD `webpack.config.js` performance budget from `500 KiB` (`512000`) to `550 KiB` (`563200`) to eliminate build warnings (`visualization.js` at `~514 KiB`), and aligned release version from unreleased `2.9.0` to `2.8.9` (matching Splunkbase `2.8.8` patch progression) across `package.json`, `package-lock.json`, `splunk-app-manifest.json`, `Makefile`, `default/app.conf`, `AwsDfdVisualizer.jsx`, `HudOverlay.jsx`, `VisualizerErrorBoundary.jsx`, `drawioExporter.js`, `.github/workflows/splunk-ci.yml`, `RELEASE_NOTES.md`, and `README.MD`.
@@ -1090,4 +1096,22 @@ No host agent, no chat agent, and no visualizer feature work until a named produ
     - *Action*: Build live SPL dashboard joining TKU identification with `dfd_governance_rules.csv` and Splunk Machine Learning Toolkit (MLTK) to generate migration action tables (`Service | Decision | Risk | Action | Wave`).
 - [ ] **Comprehensive STIG AU-12 Audit Logging**
     - *Action*: Track all diagram, XML, and Terraform exports via `Splunk.util.trackEvent()` with IL5 compliance payloads.
+
+---
+
+## 🏛️ Ecosystem Plan: Build `Orch` — AI A&A Review, Documentation & Escalation Queue *(External Orchestrator Repo)*
+
+*Objective: Build the standalone **Orch** backend service (outside this React 18 + D3 v7 visualizer repo) to orchestrate the AI A&A Review Bot, enforce GPIS agent action guardrails, manage the durable `Inspect → Document → Escalate` human queue, and emit focused inspection SPL/rows for CloudFlow.*
+
+- [ ] **Deploy `Orch` AI A&A Triage Worker & GPIS Action Hook**
+  - *Context*: Consume Companion's `Queue-A` (highest-flow Non-PPSM & cross-enclave scanner breaches) and `Queue-B` (highest-flow registered PPSM ports) summary queues.
+  - *Action*: Query **GPIS PDP** (`allow/deny`) before every agent read/write step; filter verified benign traffic (e.g., in-enclave `CAL`/`CSLA`/inherited scanners) and generate targeted Splunk **Inspection SPL** explaining why each True Positive needs human visual review in CloudFlow.
+- [ ] **Implement Stateful `aa_finding_review_queue` (`Inspect → Document → Escalate`)**
+  - *Schema*: `finding_id`, `program`, `src_ip`, `dest_ip`, `protocol`, `dest_port`, `vpc_id`, `flow_count`, `total_bytes`, `ai_confidence`, `aa_finding_reason`, `inspection_spl`, `queue_state` (`NEW_AI_FINDING`, `UNDER_INSPECTION`, `DOCUMENTED_FP`, `ESCALATED_TO_AO`, `RESOLVED_AUTHORIZED`), `escalation_tier` (`ISSO`, `ISSM`, `AO/SOC`), `sla_due`, `assigned_reviewer`, `reviewer_notes`, `evidence_export_ref`, `ticket_id`.
+  - *Action*:
+    - **Inspect**: Surface `NEW_AI_FINDING` / `UNDER_INSPECTION` rows into CloudFlow dashboards (`statusPalette` highlighting + click drilldown to `inspection_spl`).
+    - **Document**: Record reviewer sign-off, rationale, and Draw.io/SVG `evidence_export_ref` (NIST AU-12 / CA-7); feed verified `DOCUMENTED_FP` signatures back into customer-owned `CAL`/`CSLA`/`<your_inherited_services_lookup>` suppression tables.
+    - **Escalate**: Auto-promote overdue `sla_due` or high-volume `flow_count` / `total_bytes` findings to `ESCALATED_TO_AO` and cut POA&M / SOC firewall block tickets.
+- [ ] **Purple Team Continuous Validation Drills**
+  - *Action*: Run periodic Red/Blue emulation tests (unauthorized C2C sweeps mimicking ACAS, cross-enclave scanner probes, anomalous egress on approved PPSM ports) verifying detection across Companion → Orch → GPIS → CloudFlow.
 

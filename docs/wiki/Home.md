@@ -22,16 +22,20 @@ Technical reference and design documentation for the `AWS-DFD-Visualizer` Splunk
 
 ---
 
-## Architecture: Companion + External AI A&A Bot (GPIS) + Visualizer
+## Architecture: Companion + Orch + GPIS + Visualizer
 
 ```
-┌────────────────────────────────┐      ┌────────────────────────────────────┐      ┌────────────────────────────────┐
-│    AWS-DFD-Companion (v1.1.6)  │      │   External AI A&A Bot / GPIS       │      │  CloudFlow / AWS-DFD-Visualizer│
-│       Data & ETL Engine        │ ───▶ │   (Governance & Policy Repo)       │ ───▶ │      Presentation Canvas       │
-│  • Summarizes VPC Flow Logs    │      │  • Filters FPs (Enclave Scanners)  │      │  • Deterministic React/D3 Map  │
-│  • Ranks Non-PPSM & Top PPSM   │      │  • Reviews High-Flow PPSM vs CAL   │      │  • Renders True Positives Only │
-│    ports by flow_count         │      │  • Emits targeted Inspection SPL   │      │  • Visual Human A&A Sign-Off   │
-└────────────────────────────────┘      └────────────────────────────────────┘      └────────────────────────────────┘
+┌───────────────────────────┐      ┌─────────────────────────────────────┐      ┌───────────────────────────┐
+│  AWS-DFD-Companion        │      │  Orch (Workflow & Queue Service)    │      │ CloudFlow /               │
+│  (Splunk Summary ETL)     │ ───▶ │  • Runs AI A&A Bot (FP filter/SPL)  │ ───▶ │ AWS-DFD-Visualizer        │
+│  • Summarizes VPC Flows   │      │  • Inspect→Document→Escalate Queue  │      │ (React 18 + D3 v7 Canvas) │
+│  • Ranks Non-PPSM & PPSM  │      │  • Feeds FP rules & AO escalations  │      │ • Renders True Positives  │
+│  • Enclave Scanner Scope  │      └──────────────────┬──────────────────┘      │   & Queue States visually │
+└───────────────────────────┘                         │ (Allow/Deny Agent)        └───────────────────────────┘
+                                                      ▼
+                                         ┌─────────────────────────┐
+                                         │ GPIS (Policy PDP Only)  │  ◀── Tested by Purple Team
+                                         └─────────────────────────┘
 ```
 
-> **Contract**: Companion produces the summarized baseline tables; the external AI A&A / GPIS bot triages false positives and writes targeted inspection SPL explaining *why* a finding needs human review; the Visualizer deterministically renders those True Positives for human Authorizing Official (AO) inspection (zero embedded AI/chat agents in the canvas per the October 17, 2026 Adoption Boundary).
+> **Contract**: Companion produces summarized baseline & exception tables; **Orch** runs the external AI A&A review bot, asks **GPIS** (agent action Allow/Deny PDP only — never a flow auditor) for tool execution approval, manages the human **`Inspect → Document → Escalate`** queue (`aa_finding_review_queue`), and emits targeted inspection SPL; **CloudFlow / AWS-DFD-Visualizer** (React 18 + D3 v7) deterministically renders True Positives and queue state visually for human AO sign-off (zero embedded AI/chat agents in the canvas per the October 17, 2026 Adoption Boundary). **Purple Team** validates end-to-end detection via controlled Red/Blue exercises.

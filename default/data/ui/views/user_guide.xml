@@ -501,8 +501,8 @@
             <strong>A&amp;A Audit Walkthrough:</strong> Authorized enclave scanners like <strong>ACAS / Tenable</strong> match <code>&lt;your_inherited_services_lookup&gt;</code> (<code>status="OK"</code>, badge <code>Inherited:ACAS</code>) and do not raise false alarms for lacking a workload PPSM ID. If another endpoint (such as an unauthorized <strong>Comply-to-Connect</strong> probe or misconfigured host) sweeps the same ports without an inherited, CSLA, or PPSM/CAL record, its link renders in pulsing red/amber with its exact port and <code>flow_count</code> — prompting the A&amp;A team to ask why that path is permitted.
           </p>
 
-          <h3 style="color: #FF9900; margin-top: 15px;">Stage 3 — Enclave Scanner Containment, Top-Flow Audit Queues &amp; External AI A&amp;A Inspection SPL</h3>
-          <p>To focus human Authorizing Officials (AOs) strictly on <strong>True Positives</strong> instead of false positives, scope enclave security scanners by <code>program</code> / <code>vpc_id</code> and feed ranked summary queues to your external <strong>AI A&amp;A Review Bot (GPIS / Governance pipeline)</strong>. The bot suppresses verified benign traffic and outputs targeted SPL explaining <em>why</em> the remaining paths require human visual inspection in CloudFlow (keeping AI agents strictly external to the visualizer canvas per the Standing Adoption Boundary).</p>
+          <h3 style="color: #FF9900; margin-top: 15px;">Stage 3 — Enclave Scanner Containment, Top-Flow Audit Queues &amp; External <code>Orch</code> AI A&amp;A Inspection SPL</h3>
+          <p>To focus human Authorizing Officials (AOs) strictly on <strong>True Positives</strong> instead of false positives, scope enclave security scanners by <code>program</code> / <code>vpc_id</code> and feed ranked summary queues to your external <strong>Orch Orchestrator &amp; AI A&amp;A Review Bot</strong> (with <strong>GPIS</strong> enforcing agent action allow/deny only). <code>Orch</code> suppresses verified benign traffic, tracks each finding through an <strong>Inspect → Document → Escalate</strong> review queue (<code>aa_finding_review_queue</code>), and outputs targeted SPL explaining <em>why</em> the remaining paths require human visual inspection in CloudFlow.</p>
 
           <h4 style="color: #cbd5e1; margin-top: 10px;">Recipe A — Ranked Non-PPSM &amp; High-Traffic PPSM A&amp;A Triage Queues (with Enclave Scanner Containment)</h4>
           <pre style="background-color: #1a222a; color: #5cb85c; padding: 12px; border-radius: 4px; border: 1px solid #333; overflow-x: auto; font-family: monospace; font-size: 12px; line-height: 1.4;"><![CDATA[index=<your_vpcflow_summary_index> sourcetype="dfd:vpcflow:summary" program=<your_program_or_wildcard>
@@ -542,6 +542,19 @@
 | eval group=coalesce(src_group, program, vpc_id)
 | eval status=if(isnull(ppsm_id), "violation", "NonCompliant")
 | table program from to node_label edge_label boundaries group vpc_id status]]></pre>
+
+          <h4 style="color: #cbd5e1; margin-top: 10px;">Recipe C — Visualizing the <code>Orch</code> Review &amp; Escalation Queue (<code>aa_finding_review_queue</code>)</h4>
+          <p style="font-size: 13px; color: #a9b1ba;">Pair this search with Format Options ➔ Custom Status Palette: <code>ESCALATED_TO_AO=#EF4444,UNDER_INSPECTION=#F59E0B,NEW_AI_FINDING=#3B82F6</code>.</p>
+          <pre style="background-color: #1a222a; color: #5cb85c; padding: 12px; border-radius: 4px; border: 1px solid #333; overflow-x: auto; font-family: monospace; font-size: 12px; line-height: 1.4;"><![CDATA[| inputlookup <your_orch_aa_finding_review_queue>
+| where queue_state IN ("NEW_AI_FINDING", "UNDER_INSPECTION", "ESCALATED_TO_AO")
+| lookup ip_host_inventory_lookup ip as src_ip OUTPUT shortname as src_short server_group as src_group
+| eval from=src_ip, to=dest_ip
+| eval node_label=coalesce(src_short, src_ip)
+| eval edge_label=coalesce(protocol, "tcp") . "/" . dest_port . " (" . flow_count . " flows)"
+| eval boundaries="[" . queue_state . " | " . coalesce(escalation_tier, "ISSO") . "] " . aa_finding_reason
+| eval group=coalesce(src_group, program, vpc_id)
+| eval status=queue_state
+| table finding_id program from to node_label edge_label boundaries group vpc_id status]]></pre>
         </div>
       </html>
     </panel>
