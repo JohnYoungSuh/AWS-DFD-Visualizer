@@ -1,6 +1,6 @@
 # Release Notes: AWS-DFD-Visualizer v2.8.9
 
-**Release Date:** December 12, 2026  
+**Release Date:** December 27, 2026  
 **Framework:** Splunk Unified Dashboard Framework (Dashboard Studio) & Classic SimpleXML  
 **Target Environment:** DoD Impact Level 5 (IL5) / NIST 800-53 / Zero-Trust Architecture  
 **License:** MIT (Copyright (c) 2026 suhlabs)

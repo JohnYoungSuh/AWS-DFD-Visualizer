@@ -121,6 +121,9 @@ No host agent, no chat agent, and no visualizer feature work until a named produ
 
 ## 📍 Session Log
 
+### ✅ Session: December 27, 2026 — Pre-Release Dependabot Drainage & Splunkbase Verification (v2.8.9)
+- [x] **Resolved All 6 Open Dependabot PRs (`#63–#68`)**: Merged `#63`/`#64` (`github/codeql-action` `4.39.7`), `#65` (`trufflesecurity/trufflehog` `3.100.2`), `#66` (`@babel/preset-env` `7.29.20`), `#67` (`webpack` `5.114.0`), and resolved `#68` (`@babel/core` `7.29.20`) on `master`, synchronized `package-lock.json` and `2.8.9` release metadata (`2026-12-27`), and verified `0` vulnerabilities across both `npm audit --omit=dev` and full `npm audit`.
+
 ### ✅ Session: December 20, 2026 — Dependabot/SAST Resolution & `Orch` A&A Queue Architecture Plan
 - [x] **Resolved Dependabot PRs & Dev Advisory**: Squash-merged `#61` (`github/codeql-action/analyze` 4.39.6) and `#62` (`github/codeql-action/init` 4.39.6), patched transitive `semver` (`6.3.1 → 6.3.2`, `GHSA-rfgr-cjwv-66j6`), and verified `0` open Dependabot/CodeQL alerts, `0` `npm audit` vulnerabilities, and green CI (`8c10cefc`).
 - [x] **Formalized `Orch` vs. `GPIS` vs. `Purple Team` vs. `CloudFlow` Plan**: Documented the closed-loop **AI A&A Review, Documentation & Escalation Queue** (`Inspect → Document → Escalate`) inside **Orch** (external repo), restored strict **GPIS** allow/deny-only attribution across `Home.md`, `DART-Governance-Framework.md`, `user_guide.xml`, and added the **Orch** build plan to `NEXT_RELEASE_TODO.md`.
