@@ -39,7 +39,7 @@
   },
   "devDependencies": {
     "@babel/core": "7.29.17",
-    "@babel/preset-env": "7.29.17",
+    "@babel/preset-env": "7.29.20",
     "@babel/preset-react": "7.29.17",
     "@cypress/react18": "2.0.1",
     "babel-loader": "8.4.1",
